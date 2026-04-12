@@ -1,6 +1,6 @@
 # PROJ-9: User Authentication & Cloud Backend
 
-## Status: Approved
+## Status: Deployed
 **Created:** 2026-04-11
 **Last Updated:** 2026-04-12
 
@@ -271,4 +271,10 @@ Criteria 4–11: ⏭️ Pending Docker setup — require running PostgreSQL + Mi
 - Bug #5 (Low) — remove `dexie` packages after PROJ-2/PROJ-3 migration
 
 ## Deployment
-_To be added by /deploy_
+
+**Deployed:** 2026-04-12
+**Environment:** Local Docker Compose (postgres, minio, redis)
+**Services running:** All 3 containers healthy (`docker compose ps`)
+**Migrations applied:** `docker/postgres/migrations/001_init.sql` (auto-applied on first container start)
+**MinIO bucket created:** `photos`
+**Post-deploy test:** 30/30 E2E tests passing (Chromium + Mobile Safari)
