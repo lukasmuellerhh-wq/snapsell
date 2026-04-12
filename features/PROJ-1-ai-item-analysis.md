@@ -1,8 +1,8 @@
 # PROJ-1: AI Item Analysis from Photos
 
-## Status: In Progress
+## Status: In Review
 **Created:** 2026-04-11
-**Last Updated:** 2026-04-11
+**Last Updated:** 2026-04-12
 
 ## Dependencies
 - None
@@ -31,6 +31,16 @@
 - **API rate limit / quota exceeded:** Graceful error message with retry, no crash
 - **No internet connection:** Clear offline error message; user can still fill in fields manually
 - **Extremely large images (>10MB each):** Client-side compression applied before upload to stay within API limits
+
+## Implementation Notes (Backend)
+- `POST /api/analyze` — accepts `multipart/form-data` with 1–3 `images` fields
+- Auth check via `auth()` from `@/lib/auth`; returns 401 if no session (Bug #1 fix)
+- 415 returned for non-image MIME types (Bug #2 fix)
+- Files compressed client-side via `browser-image-compression` before upload
+- HEIC/HEIF converted to JPEG via `normalizeImage()` / canvas on client
+- Server-side: unknown MIME types fall back to `image/jpeg` (safe net for Claude API)
+- Claude `claude-sonnet-4-6` with structured JSON prompt; markdown fences stripped before `JSON.parse`
+- 422 returned if Claude response is not valid JSON
 
 ## Technical Requirements
 - Claude API (claude-sonnet-4-6 or latest) with vision capability

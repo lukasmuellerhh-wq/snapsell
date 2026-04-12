@@ -5,13 +5,18 @@ import { NextRequest } from 'next/server'
 
 // vi.hoisted runs before vi.mock hoisting, so mockCreate is available in the factory
 const mockCreate = vi.hoisted(() => vi.fn())
+const mockAuth = vi.hoisted(() => vi.fn())
 
 vi.mock('@anthropic-ai/sdk', () => {
   const Anthropic = function () { return { messages: { create: mockCreate } } }
   return { default: Anthropic }
 })
 
+vi.mock('@/lib/auth', () => ({ auth: mockAuth }))
+
 import { POST } from './route'
+
+const FAKE_SESSION = { user: { id: 'user-1', email: 'test@test.com' } }
 
 const VALID_JSON_RESPONSE = JSON.stringify({
   title: 'iPhone 13 Pro 256GB',
@@ -39,6 +44,8 @@ function makeJpeg(name = 'test.jpg'): File {
 beforeEach(() => {
   vi.clearAllMocks()
   process.env.ANTHROPIC_API_KEY = 'test-key'
+  // Default: authenticated
+  mockAuth.mockResolvedValue(FAKE_SESSION)
 })
 
 afterEach(() => {
@@ -48,11 +55,25 @@ afterEach(() => {
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
 describe('POST /api/analyze', () => {
+  it('returns 401 when unauthenticated', async () => {
+    mockAuth.mockResolvedValue(null)
+    const req = makeRequest([makeJpeg()])
+    const res = await POST(req)
+    expect(res.status).toBe(401)
+  })
+
   it('returns 503 when ANTHROPIC_API_KEY is missing', async () => {
     delete process.env.ANTHROPIC_API_KEY
     const req = makeRequest([makeJpeg()])
     const res = await POST(req)
     expect(res.status).toBe(503)
+  })
+
+  it('returns 415 when an unsupported file type is provided', async () => {
+    const pdf = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], 'doc.pdf', { type: 'application/pdf' })
+    const req = makeRequest([pdf])
+    const res = await POST(req)
+    expect(res.status).toBe(415)
   })
 
   it('returns 400 when no images are provided', async () => {
