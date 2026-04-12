@@ -1,6 +1,6 @@
 # PROJ-4: AI Price Suggestion (Live Web Search)
 
-## Status: Approved
+## Status: Deployed
 **Created:** 2026-04-11
 **Last Updated:** 2026-04-12
 
@@ -175,4 +175,9 @@ User taps "Accept" → PriceInput.value = suggestedPrice → saved to Dexie item
 Both bugs addressed. Bug #1 (Medium) fixed — auth check added. Bug #2 (Low) documented — accessibility improvement, non-blocking for deployment. No Critical or High bugs remaining.
 
 ## Deployment
-_To be added by /deploy_
+
+**Deployed:** 2026-04-12
+**Environment:** Local Docker stack (localhost:3000)
+**Services:** PostgreSQL + MinIO + Redis in Docker Compose; Next.js via `npm run dev`
+**No database migrations required** — feature is API-only (`/api/price-suggestion` + `PriceWidget` component on `/items/[id]`)
+**API Key:** `ANTHROPIC_API_KEY` configured in `.env.local`; never exposed to client
