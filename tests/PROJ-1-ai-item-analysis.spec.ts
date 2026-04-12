@@ -242,7 +242,22 @@ test.describe('PROJ-1: AI Item Analysis', () => {
     await expect(page.getByRole('button', { name: /KI-Analyse starten/i })).toBeEnabled()
   })
 
-  // AC2 — /api/analyze returns 400 for request with no images
+  // Security — unauthenticated access to /api/analyze is rejected
+  test('unauthenticated request to /api/analyze is blocked (307 redirect or 401)', async ({ page }) => {
+    // Navigate to login page so we have no session cookie, then call API directly
+    await page.goto('/login')
+    const result = await page.evaluate(async () => {
+      const fd = new FormData()
+      // redirect: 'manual' captures the 307 redirect without following it
+      const r = await fetch('/api/analyze', { method: 'POST', body: fd, redirect: 'manual' })
+      return r.status
+    })
+    // With redirect:'manual', browsers return status 0 (opaque redirect) for 307s
+    // Route itself returns 401 if proxy is bypassed — any of these means access was blocked
+    expect([0, 307, 401]).toContain(result)
+  })
+
+  // AC2 — /api/analyze returns 400 for authenticated request with no images
   test('analyze API returns 400 when called with no images', async ({ page }) => {
     await registerAndLogin(page)
     const result = await page.evaluate(async () => {

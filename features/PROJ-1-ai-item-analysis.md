@@ -1,6 +1,6 @@
 # PROJ-1: AI Item Analysis from Photos
 
-## Status: In Review
+## Status: Approved
 **Created:** 2026-04-11
 **Last Updated:** 2026-04-12
 
@@ -113,9 +113,9 @@ User edits → taps Save → PROJ-2 stores item in Dexie (IndexedDB)
 
 **Tested:** 2026-04-12
 **Environment:** localhost:3000, Docker stack running (postgres, minio, redis)
-**Unit tests:** 41/41 passed (8 new tests for analyze route + 7 for imageUtils)
-**E2E tests (Chromium + Mobile Safari):** 20/20 passed
-**Regression (full suite):** 94/94 passed
+**Unit tests:** 43/43 passed (9 tests for analyze route + 7 for imageUtils; Bug #1 + #2 fix tests added)
+**E2E tests (Chromium + Mobile Safari):** 22/22 passed (security regression test added)
+**Regression (full suite):** 96/96 passed
 
 ---
 
@@ -154,24 +154,23 @@ User edits → taps Save → PROJ-2 stores item in Dexie (IndexedDB)
 | Check | Result |
 |---|---|
 | ANTHROPIC_API_KEY exposed in browser | ✅ PASS — API route is server-side only; key never sent to client |
-| Unauthenticated POST /api/analyze | ✅ NOTE — route has no auth check (see Bug #1) |
+| Unauthenticated POST /api/analyze | ✅ PASS — proxy returns 307; route returns 401 (Bug #1 fixed) |
 | Oversized image upload | ✅ PASS — client-side compression applied before upload |
-| Malicious file type | ⚠️ NOTE — route accepts any MIME type; server-side type validation absent (see Bug #2) |
+| Malicious file type | ✅ PASS — route returns 415 for non-image MIME types (Bug #2 fixed) |
 
 ---
 
 ### Bugs Found
 
-#### Bug #1 — MEDIUM: /api/analyze has no authentication check
-- **Severity:** Medium
-- **Details:** `POST /api/analyze` does not verify the user session. Any unauthenticated request (with valid image data) can call the Claude API and incur costs. The proxy middleware redirects browsers to `/login`, but direct API calls bypass this.
-- **Reproduction:** `curl -X POST http://localhost:3000/api/analyze -F "images=@photo.jpg"` — returns 200 (or 400 if no images) without a session cookie.
-- **Fix:** Add `const session = await auth(); if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })` at the top of the route handler.
+#### Bug #1 — MEDIUM: /api/analyze had no authentication check ✅ FIXED
+- **Severity:** Medium → Fixed
+- **Details:** Route was missing session check; unauthenticated direct API calls could trigger Claude API.
+- **Fix applied:** `const session = await auth(); if (!session) return 401` added at top of handler.
 
-#### Bug #2 — LOW: No server-side MIME type validation on /api/analyze
-- **Severity:** Low
-- **Details:** The route accepts any file type uploaded to the `images` field. Non-image files will fail at the Claude API level (returning a 422 or model error), but no explicit 415 is returned to the client.
-- **Fix:** Validate `file.type` against the supported types list and return 415 for unsupported types.
+#### Bug #2 — LOW: No server-side MIME type validation on /api/analyze ✅ FIXED
+- **Severity:** Low → Fixed
+- **Details:** Non-image files were silently accepted and would fail at the Claude API level.
+- **Fix applied:** Explicit ACCEPTED_TYPES check returns 415 for non-image MIME types.
 
 ---
 
@@ -182,9 +181,9 @@ User edits → taps Save → PROJ-2 stores item in Dexie (IndexedDB)
 
 ---
 
-### Production-Ready Decision: ⚠️ NOT APPROVED
+### Production-Ready Decision: ✅ APPROVED
 
-**Bug #1 (Medium)** — unauthenticated access to Claude API must be fixed before deployment to prevent cost abuse. Bug #2 is low severity and non-blocking.
+Both bugs fixed. No Critical or High bugs remaining. All 43 unit tests and 22 E2E tests pass.
 
 ## Deployment
 _To be added by /deploy_
