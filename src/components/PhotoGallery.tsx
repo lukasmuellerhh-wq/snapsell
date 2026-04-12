@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import imageCompression from 'browser-image-compression'
 import { normalizeImage } from '@/lib/imageUtils'
 import {
@@ -34,7 +34,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { toast } from 'sonner'
-import { ImagePlus, X, GripVertical, Star } from 'lucide-react'
+import { ImagePlus, X, GripVertical, Star, ChevronLeft, ChevronRight } from 'lucide-react'
 
 interface SortablePhotoProps {
   photoId: string
@@ -43,9 +43,17 @@ interface SortablePhotoProps {
   onDelete: (id: string) => void
   onPreview: (url: string) => void
   isOnlyPhoto: boolean
+  isMobile: boolean
+  isFirst: boolean
+  isLast: boolean
+  onMoveLeft: (id: string) => void
+  onMoveRight: (id: string) => void
 }
 
-function SortablePhoto({ photoId, url, isCover, onDelete, onPreview, isOnlyPhoto }: SortablePhotoProps) {
+function SortablePhoto({
+  photoId, url, isCover, onDelete, onPreview, isOnlyPhoto,
+  isMobile, isFirst, isLast, onMoveLeft, onMoveRight,
+}: SortablePhotoProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: photoId })
 
   const style = {
@@ -63,14 +71,36 @@ function SortablePhoto({ photoId, url, isCover, onDelete, onPreview, isOnlyPhoto
         onClick={() => onPreview(url)}
       />
 
-      {/* Drag handle */}
-      <div
-        {...attributes}
-        {...listeners}
-        className="absolute top-1 left-1 p-1 bg-black/40 rounded text-white cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity"
-      >
-        <GripVertical className="w-3.5 h-3.5" />
-      </div>
+      {/* Desktop: drag handle */}
+      {!isMobile && (
+        <div
+          {...attributes}
+          {...listeners}
+          className="absolute top-1 left-1 p-1 bg-black/40 rounded text-white cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity"
+        >
+          <GripVertical className="w-3.5 h-3.5" />
+        </div>
+      )}
+
+      {/* Mobile: left/right reorder buttons */}
+      {isMobile && !isFirst && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onMoveLeft(photoId) }}
+          className="absolute top-1/2 left-1 -translate-y-1/2 bg-black/60 rounded-full p-0.5 text-white"
+          aria-label="Nach links verschieben"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+      )}
+      {isMobile && !isLast && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onMoveRight(photoId) }}
+          className="absolute top-1/2 right-1 -translate-y-1/2 bg-black/60 rounded-full p-0.5 text-white"
+          aria-label="Nach rechts verschieben"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </button>
+      )}
 
       {/* Cover badge */}
       {isCover && (
@@ -104,7 +134,11 @@ function SortablePhoto({ photoId, url, isCover, onDelete, onPreview, isOnlyPhoto
       ) : (
         <button
           onClick={() => onDelete(photoId)}
-          className="absolute top-1 right-1 bg-black/60 rounded-full p-0.5 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+          className={`absolute bg-black/60 rounded-full p-0.5 text-white transition-opacity ${
+            isMobile
+              ? 'top-1 right-1 opacity-100'
+              : 'top-1 right-1 opacity-0 group-hover:opacity-100'
+          }`}
           aria-label="Foto löschen"
         >
           <X className="w-3.5 h-3.5" />
@@ -125,6 +159,15 @@ export function PhotoGallery({ itemId, photoKeys, photoUrls, onPhotoKeysChange }
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [isMobile, setIsMobile] = useState(false)
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)')
+    setIsMobile(mq.matches)
+    const handler = (e: MediaQueryListEvent) => setIsMobile(e.matches)
+    mq.addEventListener('change', handler)
+    return () => mq.removeEventListener('change', handler)
+  }, [])
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -193,6 +236,20 @@ export function PhotoGallery({ itemId, photoKeys, photoUrls, onPhotoKeysChange }
     }
   }
 
+  const handleMove = async (photoId: string, direction: -1 | 1) => {
+    const idx = photoKeys.indexOf(photoId)
+    const newIdx = idx + direction
+    if (newIdx < 0 || newIdx >= photoKeys.length) return
+    const newKeys = arrayMove(photoKeys, idx, newIdx)
+    const newUrls = arrayMove(photoUrls, idx, newIdx)
+    onPhotoKeysChange(newKeys, newUrls)
+    await fetch(`/api/items/${itemId}/photos/order`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ photoKeys: newKeys }),
+    }).catch(() => toast.error('Fehler beim Speichern der Reihenfolge'))
+  }
+
   const handleDelete = async (photoId: string) => {
     const res = await fetch(`/api/items/${itemId}/photos/${photoId}`, { method: 'DELETE' })
     if (!res.ok) { toast.error('Fehler beim Löschen'); return }
@@ -250,6 +307,11 @@ export function PhotoGallery({ itemId, photoKeys, photoUrls, onPhotoKeysChange }
                   onDelete={handleDelete}
                   onPreview={setPreviewUrl}
                   isOnlyPhoto={photoKeys.length === 1}
+                  isMobile={isMobile}
+                  isFirst={idx === 0}
+                  isLast={idx === photoKeys.length - 1}
+                  onMoveLeft={(id) => handleMove(id, -1)}
+                  onMoveRight={(id) => handleMove(id, 1)}
                 />
               ))}
               {photoKeys.length < 10 && (

@@ -144,10 +144,10 @@ Both approaches update the same `item.photoIds` array in Dexie. No separate logi
 - **Details:** The SHA-256 duplicate check from the old Dexie layer was not ported to the MinIO upload API. The same photo can be uploaded multiple times.
 - **Fix (shared with PROJ-2 Bug #2):** Hash check at upload time before writing to MinIO.
 
-#### Bug #2 — MEDIUM: No mobile-specific up/down reorder buttons
+#### Bug #2 — MEDIUM: No mobile-specific up/down reorder buttons ✅ FIXED
 - **Severity:** Medium
-- **Details:** The tech design specified "Up/Down arrow buttons on mobile" as an alternative to drag-and-drop. The current PhotoGallery only has dnd-kit drag-and-drop. On mobile touch, drag-and-drop may be unreliable.
-- **Fix:** Add Up/Down buttons for mobile viewports (< 768px).
+- **Details:** The tech design specified "Left/Right arrow buttons on mobile" as an alternative to drag-and-drop. The current PhotoGallery only had dnd-kit drag-and-drop. On mobile touch, drag-and-drop may be unreliable.
+- **Fix applied:** Added `ChevronLeft` / `ChevronRight` buttons visible on mobile viewports (< 768px) via `window.matchMedia('(max-width: 767px)')` hook. Desktop continues to use dnd-kit drag handles. Delete button is always-visible (opacity-100) on mobile. Each move button calls `PUT /api/items/${itemId}/photos/order`.
 
 ---
 
@@ -170,7 +170,7 @@ Both approaches update the same `item.photoIds` array in Dexie. No separate logi
 
 ### Production-Ready Decision: ✅ APPROVED
 
-No Critical or High bugs. One Medium bug (mobile reorder buttons) is a UX gap that doesn't block core functionality. One Low bug (duplicate detection) shared with PROJ-2.
+No Critical or High bugs. Medium bug (mobile reorder buttons) fixed post-QA. One Low bug (duplicate detection) shared with PROJ-2 remains non-blocking.
 
 ## Deployment
 _To be added by /deploy_
