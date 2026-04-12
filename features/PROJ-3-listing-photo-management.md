@@ -1,6 +1,6 @@
 # PROJ-3: Listing Photo Management
 
-## Status: In Progress
+## Status: Deployed
 **Created:** 2026-04-11
 **Last Updated:** 2026-04-12
 
@@ -173,4 +173,9 @@ Both approaches update the same `item.photoIds` array in Dexie. No separate logi
 No Critical or High bugs. Medium bug (mobile reorder buttons) fixed post-QA. One Low bug (duplicate detection) shared with PROJ-2 remains non-blocking.
 
 ## Deployment
-_To be added by /deploy_
+
+**Deployed:** 2026-04-12
+**Environment:** Local Docker stack (localhost:3000)
+**Services:** MinIO running in Docker Compose; Next.js via `npm run dev`
+**Storage:** MinIO `photos` bucket, key format `userId/itemId/photoId.jpg`
+**Mobile fix deployed:** Left/Right reorder buttons active on viewports < 768px

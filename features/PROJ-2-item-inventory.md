@@ -1,6 +1,6 @@
 # PROJ-2: Item Inventory (Local CRUD)
 
-## Status: In Progress
+## Status: Deployed
 **Created:** 2026-04-11
 **Last Updated:** 2026-04-12
 
@@ -212,4 +212,9 @@ Keeping photos in a separate table means loading the item list never touches pho
 No Critical or High bugs. Two Low severity issues (pagination limit, duplicate photos) are non-blocking for MVP.
 
 ## Deployment
-_To be added by /deploy_
+
+**Deployed:** 2026-04-12
+**Environment:** Local Docker stack (localhost:3000)
+**Services:** PostgreSQL + MinIO running in Docker Compose; Next.js via `npm run dev`
+**Database:** `items` table in `snapsell` PostgreSQL database (auto-migrated on container start)
+**Storage:** MinIO `photos` bucket at localhost:9000
