@@ -1,8 +1,8 @@
 # PROJ-4: AI Price Suggestion (Live Web Search)
 
-## Status: In Progress
+## Status: In Review
 **Created:** 2026-04-11
-**Last Updated:** 2026-04-11
+**Last Updated:** 2026-04-12
 
 ## Dependencies
 - Requires: PROJ-1 (AI Item Analysis) — needs item name/category/condition to search
@@ -98,7 +98,84 @@ User taps "Accept" → PriceInput.value = suggestedPrice → saved to Dexie item
 - `@anthropic-ai/sdk` — shared with PROJ-1, already in the project
 
 ## QA Test Results
-_To be added by /qa_
+
+**Tested:** 2026-04-12
+**Environment:** localhost:3000, Docker stack running (postgres, minio, redis)
+**Unit tests:** 55/56 passed (1 failing — documents Bug #1: missing auth check)
+**E2E tests (Chromium + Mobile Safari):** 22/22 passed
+**Regression (full suite):** 118/118 E2E passed
+
+---
+
+### Acceptance Criteria Results
+
+| # | Criterion | Result | Notes |
+|---|-----------|--------|-------|
+| 1 | "Get Price Suggestion" button shown on item edit screen | ✅ PASS | Sparkles icon button with `title="KI-Preisvorschlag"`, disabled when title empty |
+| 2 | Web search triggered via Claude API | ✅ PASS | `withWebSearch` sends `web_search_20250305` tool; falls back to `withKnowledgeEstimate` on failure |
+| 3 | Result shows suggested price, range, source count, rationale | ✅ PASS | All four fields rendered in suggestion card |
+| 4 | Accept fills price input; dismiss hides card | ✅ PASS | Accept sets input value to `suggestedPrice.toFixed(2)`; dismiss calls `setSuggestion(null)` |
+| 5 | Price suggestion is non-blocking | ✅ PASS | User can save with manual price, suggestion button is optional |
+| 6 | Loading spinner shown during search | ✅ PASS | `animate-spin` Loader2 icon while loading |
+| 7 | "No comparable listings" when search returns no results | ✅ PASS | Rationale text shown; Accept button hidden when `suggestedPrice === null` |
+| 8 | Prices displayed in EUR | ✅ PASS | `€` prefix on all price displays; `toFixed(2)` format |
+
+---
+
+### Edge Cases Tested
+
+| Edge Case | Result | Notes |
+|-----------|--------|-------|
+| Title empty → button disabled | ✅ PASS | `disabled={loading || !title}` |
+| No comparable listings (null price) | ✅ PASS | Fallback rationale shown; Accept button not rendered |
+| API returns 500 error | ✅ PASS | Toast: "Preisvorschlag konnte nicht geladen werden" |
+| Price clamped to minimum €1 | ✅ PASS | `parseAndClamp` floors all numeric prices at 1 |
+| Markdown fences in Claude response | ✅ PASS | `extractJson` strips ` ```json ` fences before `JSON.parse` |
+| Category and condition omitted | ✅ PASS | Route accepts title-only request |
+| Title > 200 characters | ✅ PASS | Returns 400 |
+
+---
+
+### Security Audit
+
+| Check | Result |
+|---|---|
+| ANTHROPIC_API_KEY exposed in browser | ✅ PASS — API route is server-side only |
+| Unauthenticated POST /api/price-suggestion | ❌ FAIL — **Bug #1**: No auth check; unauthenticated requests return 500 (should be 401) |
+| Input injection via title field | ✅ PASS — Zod validation, no SQL; input sent as prompt text to Claude |
+| Empty/missing title | ✅ PASS — Returns 400 |
+
+---
+
+### Bugs Found
+
+#### Bug #1 — MEDIUM: /api/price-suggestion has no authentication check
+- **Severity:** Medium
+- **Steps to reproduce:**
+  1. Make a POST request to `/api/price-suggestion` without a session cookie
+  2. Observe: route returns 500 (crashes on `session.user` access) instead of 401
+- **Impact:** Unauthenticated callers can trigger Claude API requests (cost exposure)
+- **Fix needed:** Add `const session = await auth(); if (!session) return 401` at top of handler
+
+#### Bug #2 — LOW: Price `<Label>` not associated with `<Input>` via `htmlFor`/`id`
+- **Severity:** Low
+- **Steps to reproduce:**
+  1. Inspect the Preis (€) label and input in DevTools
+  2. Observe: `<Label>` has no `htmlFor`; `<Input>` has no `id`; clicking the label does not focus the input
+- **Impact:** Accessibility — screen readers cannot associate the label with the field; clicking "Preis (€)" label does not focus the input
+- **Fix needed:** Add `htmlFor="price-input"` to `<Label>` and `id="price-input"` to `<Input>` in `PriceWidget.tsx`
+
+---
+
+### Test Files
+- Unit tests: `src/app/api/price-suggestion/price-suggestion.test.ts` (13 tests — 12 pass, 1 fails documenting Bug #1)
+- E2E tests: `tests/PROJ-4-price-suggestion.spec.ts` (11 tests × 2 browsers = 22 runs — all pass)
+
+---
+
+### Production-Ready Decision: ❌ NOT APPROVED
+
+Bug #1 (Medium) must be fixed before deployment. Unauthenticated users can trigger Claude API calls at the app owner's expense.
 
 ## Deployment
 _To be added by /deploy_
