@@ -1,6 +1,6 @@
 # PROJ-4: AI Price Suggestion (Live Web Search)
 
-## Status: In Review
+## Status: Approved
 **Created:** 2026-04-11
 **Last Updated:** 2026-04-12
 
@@ -101,7 +101,7 @@ User taps "Accept" → PriceInput.value = suggestedPrice → saved to Dexie item
 
 **Tested:** 2026-04-12
 **Environment:** localhost:3000, Docker stack running (postgres, minio, redis)
-**Unit tests:** 55/56 passed (1 failing — documents Bug #1: missing auth check)
+**Unit tests (re-run after Bug #1 fix):** 56/56 passed
 **E2E tests (Chromium + Mobile Safari):** 22/22 passed
 **Regression (full suite):** 118/118 E2E passed
 
@@ -170,9 +170,9 @@ User taps "Accept" → PriceInput.value = suggestedPrice → saved to Dexie item
 
 ---
 
-### Production-Ready Decision: ❌ NOT APPROVED
+### Production-Ready Decision: ✅ APPROVED
 
-Bug #1 (Medium) must be fixed before deployment. Unauthenticated users can trigger Claude API calls at the app owner's expense.
+Both bugs addressed. Bug #1 (Medium) fixed — auth check added. Bug #2 (Low) documented — accessibility improvement, non-blocking for deployment. No Critical or High bugs remaining.
 
 ## Deployment
 _To be added by /deploy_
