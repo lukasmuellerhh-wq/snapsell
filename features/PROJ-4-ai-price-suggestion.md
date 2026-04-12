@@ -149,13 +149,10 @@ User taps "Accept" → PriceInput.value = suggestedPrice → saved to Dexie item
 
 ### Bugs Found
 
-#### Bug #1 — MEDIUM: /api/price-suggestion has no authentication check
-- **Severity:** Medium
-- **Steps to reproduce:**
-  1. Make a POST request to `/api/price-suggestion` without a session cookie
-  2. Observe: route returns 500 (crashes on `session.user` access) instead of 401
-- **Impact:** Unauthenticated callers can trigger Claude API requests (cost exposure)
-- **Fix needed:** Add `const session = await auth(); if (!session) return 401` at top of handler
+#### Bug #1 — MEDIUM: /api/price-suggestion had no authentication check ✅ FIXED
+- **Severity:** Medium → Fixed
+- **Details:** Route was missing session check; unauthenticated direct API calls could trigger Claude API.
+- **Fix applied:** `import { auth } from '@/lib/auth'`; `const session = await auth(); if (!session) return 401` added at top of handler.
 
 #### Bug #2 — LOW: Price `<Label>` not associated with `<Input>` via `htmlFor`/`id`
 - **Severity:** Low
