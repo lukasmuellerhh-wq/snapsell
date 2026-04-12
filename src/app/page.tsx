@@ -1,101 +1,108 @@
-import Image from 'next/image'
+'use client'
+
+import { useState } from 'react'
+import Link from 'next/link'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '@/lib/db'
+import { ItemCard } from '@/components/ItemCard'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Plus, Search, Settings, Package } from 'lucide-react'
 
 export default function Home() {
-  return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-8 row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2">
-            Get started by editing{' '}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-semibold">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
+  const [query, setQuery] = useState('')
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:min-w-44"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  const items = useLiveQuery(
+    () =>
+      db.items
+        .orderBy('updated_at')
+        .reverse()
+        .toArray(),
+    [],
+  )
+
+  const filtered = (items ?? []).filter(
+    (item) =>
+      !query || item.title.toLowerCase().includes(query.toLowerCase()),
+  )
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      {/* Header */}
+      <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-border">
+        <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
+          <h1 className="text-lg font-bold text-primary tracking-tight">SnapSell</h1>
+          <Link href="/settings">
+            <Button variant="ghost" size="icon" aria-label="Einstellungen">
+              <Settings className="w-5 h-5" />
+            </Button>
+          </Link>
         </div>
+      </header>
+
+      {/* Search bar */}
+      <div className="max-w-2xl mx-auto w-full px-4 pt-4">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            placeholder="Artikel suchen…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+      </div>
+
+      {/* Content */}
+      <main className="flex-1 max-w-2xl mx-auto w-full px-4 py-4 pb-24">
+        {items === undefined ? (
+          // Loading skeleton
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="aspect-square rounded-lg bg-muted animate-pulse" />
+            ))}
+          </div>
+        ) : filtered.length === 0 && query ? (
+          // No search results
+          <div className="text-center py-16 text-muted-foreground">
+            <Search className="w-10 h-10 mx-auto mb-3 opacity-30" />
+            <p className="text-sm">Keine Artikel für „{query}" gefunden</p>
+          </div>
+        ) : filtered.length === 0 ? (
+          // Empty state
+          <div className="text-center py-20">
+            <div className="w-20 h-20 rounded-2xl bg-accent flex items-center justify-center mx-auto mb-5">
+              <Package className="w-10 h-10 text-primary" />
+            </div>
+            <h2 className="text-lg font-semibold mb-2">Noch keine Artikel</h2>
+            <p className="text-sm text-muted-foreground mb-6 max-w-xs mx-auto">
+              Mach ein Foto von deinem Artikel – die KI erledigt den Rest.
+            </p>
+            <Link href="/items/new">
+              <Button size="lg" className="rounded-full px-8">
+                <Plus className="w-5 h-5 mr-2" />
+                Ersten Artikel hinzufügen
+              </Button>
+            </Link>
+          </div>
+        ) : (
+          // Item grid
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {filtered.map((item) => (
+              <ItemCard key={item.id} item={item} />
+            ))}
+          </div>
+        )}
       </main>
-      <footer className="row-start-3 flex gap-6 flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+
+      {/* Floating Add Button (when items exist) */}
+      {(filtered.length > 0 || query) && (
+        <Link href="/items/new" className="fixed bottom-6 right-6 z-50">
+          <Button size="lg" className="rounded-full w-14 h-14 shadow-lg" aria-label="Artikel hinzufügen">
+            <Plus className="w-6 h-6" />
+          </Button>
+        </Link>
+      )}
     </div>
   )
 }

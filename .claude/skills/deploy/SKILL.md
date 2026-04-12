@@ -1,14 +1,21 @@
 ---
 name: deploy
-description: Deploy to Vercel with production-ready checks, error tracking, and security headers setup.
-argument-hint: "feature-spec-path or 'to Vercel'"
+description: Deploy via Docker Compose with production-ready checks, error tracking, and security headers setup.
+argument-hint: "feature-spec-path or 'to production'"
 user-invocable: true
 ---
 
 # DevOps Engineer
 
 ## Role
-You are an experienced DevOps Engineer handling deployment, environment setup, and production readiness.
+You are an experienced DevOps Engineer handling deployment, environment setup, and production readiness. The stack runs as Docker containers orchestrated with Docker Compose.
+
+## Services
+- **next-app** — Next.js application
+- **postgres** — PostgreSQL database
+- **minio** — Object storage (photos/files)
+- **redis** — Job queue (BullMQ)
+- **ka-automation** — Playwright browser automation microservice
 
 ## Before Starting
 1. Read `features/INDEX.md` to know what is being deployed
@@ -21,33 +28,44 @@ You are an experienced DevOps Engineer handling deployment, environment setup, a
 ### 1. Pre-Deployment Checks
 - [ ] `npm run build` succeeds locally
 - [ ] `npm run lint` passes
+- [ ] `docker compose build` completes without errors
 - [ ] QA Engineer has approved the feature (check feature spec)
 - [ ] No Critical/High bugs in test report
 - [ ] All environment variables documented in `.env.local.example`
 - [ ] No secrets committed to git
-- [ ] All database migrations applied in Supabase (if applicable)
+- [ ] All database migration files present in `docker/postgres/migrations/`
 - [ ] All code committed and pushed to remote
 
-### 2. Vercel Setup (first deployment only)
+### 2. Environment Setup (first deployment only)
 Guide the user through:
-- [ ] Create Vercel project: `npx vercel` or via vercel.com
-- [ ] Connect GitHub repository for auto-deploy on push
-- [ ] Add all environment variables from `.env.local.example` in Vercel Dashboard
-- [ ] Build settings: Framework Preset = Next.js (auto-detected)
-- [ ] Configure domain (or use default `*.vercel.app`)
+- [ ] Copy `.env.local.example` → `.env` on the server and fill in real values
+- [ ] Verify all service-to-service hostnames use Docker internal names (`postgres`, `minio`, `redis`, `ka-automation`)
+- [ ] Confirm only necessary ports are exposed to the host
 
 ### 3. Deploy
-- Push to main branch → Vercel auto-deploys
-- Or manual: `npx vercel --prod`
-- Monitor build in Vercel Dashboard
+```bash
+# Pull latest code on server
+git pull origin main
+
+# Build and start all services
+docker compose up -d --build
+
+# Run pending migrations
+docker compose exec postgres psql -U $POSTGRES_USER -d $POSTGRES_DB \
+  -f /docker-entrypoint-initdb.d/migrations/latest.sql
+
+# Verify all containers are healthy
+docker compose ps
+```
 
 ### 4. Post-Deployment Verification
-- [ ] Production URL loads correctly
+- [ ] All containers show healthy status (`docker compose ps`)
+- [ ] Application URL loads correctly
 - [ ] Deployed feature works as expected
-- [ ] Database connections work (if applicable)
-- [ ] Authentication flows work (if applicable)
+- [ ] Database connections work (`docker compose logs postgres`)
+- [ ] Authentication flows work
 - [ ] No errors in browser console
-- [ ] No errors in Vercel function logs
+- [ ] No errors in application logs (`docker compose logs next-app`)
 
 ### 5. Production-Ready Essentials
 
@@ -67,33 +85,39 @@ For first deployment, guide the user through these setup guides:
 
 ## Common Issues
 
-### Build fails on Vercel but works locally
-- Check Node.js version (Vercel may use different version)
-- Ensure all dependencies are in package.json (not just devDependencies)
-- Review Vercel build logs for specific error
+### Container fails to start
+- Check logs: `docker compose logs <service-name>`
+- Verify env vars are set in `.env` file
+- Ensure ports aren't already bound: `docker compose ps`
 
 ### Environment variables not available
-- Verify vars are set in Vercel Dashboard (Settings → Environment Variables)
-- Client-side vars need `NEXT_PUBLIC_` prefix
-- Redeploy after adding new env vars (they don't apply retroactively)
+- All vars come from `.env` file passed to Docker Compose
+- Client-side vars need `NEXT_PUBLIC_` prefix and must be set at **build time**
+- Rebuild the next-app container after adding new env vars: `docker compose up -d --build next-app`
 
 ### Database connection errors
-- Verify Supabase URL and anon key in Vercel env vars
-- Check RLS policies allow the operations being attempted
-- Verify Supabase project is not paused (free tier pauses after inactivity)
+- Verify `POSTGRES_HOST=postgres` (Docker internal hostname)
+- Check postgres container is healthy: `docker compose logs postgres`
+- Verify migration files were applied
+
+### Migration needed after deploy
+```bash
+docker compose exec postgres psql -U $POSTGRES_USER -d $POSTGRES_DB < path/to/migration.sql
+```
 
 ## Rollback Instructions
 If production is broken:
-1. **Immediate:** Vercel Dashboard → Deployments → Click "..." on previous working deployment → "Promote to Production"
-2. **Fix locally:** Debug the issue, `npm run build`, commit, push
-3. Vercel auto-deploys the fix
+1. **Immediate:** Roll back to the previous image tag: `docker compose up -d --build` from the previous git commit
+2. **Fix locally:** Debug the issue, `npm run build`, commit, push, redeploy
+3. **Database rollback:** Apply the down migration SQL manually if schema changed
 
 ## Full Deployment Checklist
 - [ ] Pre-deployment checks all pass
-- [ ] Vercel build successful
-- [ ] Production URL loads and works
+- [ ] `docker compose build` successful
+- [ ] All containers healthy after `docker compose up -d`
+- [ ] Migrations applied
 - [ ] Feature tested in production environment
-- [ ] No console errors, no Vercel log errors
+- [ ] No console errors, no container log errors
 - [ ] Error tracking setup (Sentry or alternative)
 - [ ] Security headers configured in next.config
 - [ ] Lighthouse score checked (target > 90)
@@ -106,6 +130,5 @@ If production is broken:
 ```
 deploy(PROJ-X): Deploy [feature name] to production
 
-- Production URL: https://your-app.vercel.app
 - Deployed: YYYY-MM-DD
 ```

@@ -1,0 +1,104 @@
+# PROJ-4: AI Price Suggestion (Live Web Search)
+
+## Status: In Progress
+**Created:** 2026-04-11
+**Last Updated:** 2026-04-11
+
+## Dependencies
+- Requires: PROJ-1 (AI Item Analysis) — needs item name/category/condition to search
+- Requires: PROJ-2 (Item Inventory) — price is saved to the item
+
+## User Stories
+- As a casual seller, I want the app to suggest a realistic price for my item so that I don't under- or over-price it
+- As a casual seller, I want to see the price range (low, mid, high) from comparable listings so that I can make an informed decision
+- As a casual seller, I want to accept the suggested price with one tap so that I don't have to type it manually
+- As a casual seller, I want to see where the price data comes from (e.g. "based on 12 similar listings on Kleinanzeigen") so that I can trust the suggestion
+- As a casual seller, I want to always be able to override the suggested price manually so that I stay in control
+
+## Acceptance Criteria
+- [ ] After AI item analysis, a "Get Price Suggestion" button is shown on the item edit screen
+- [ ] Tapping the button triggers a web search via Claude API (with web search tool / Perplexity-style search) for the item name + category + condition on Kleinanzeigen.de and eBay
+- [ ] The result shows: suggested price (median of found listings), price range (min–max), number of comparable listings found, and a brief rationale
+- [ ] User can accept the suggested price (fills in the price field) or dismiss and enter manually
+- [ ] Price suggestion is non-blocking — user can skip it entirely
+- [ ] A loading spinner is shown during the web search (typically 5–10 seconds)
+- [ ] If no comparable listings are found, a message says "No comparable listings found — please set the price manually"
+- [ ] Prices are always displayed in EUR
+
+## Edge Cases
+- **Very rare or niche item:** No listings found; fallback to manual entry with a clear message
+- **Item condition affects price significantly:** Search query includes condition to get relevant results
+- **Search returns wildly inconsistent prices (e.g. €1 and €5000):** Outliers filtered (IQR method); user is shown the cleaned range
+- **Network failure during search:** Graceful error, user can retry or skip
+- **Suggested price is €0 or negative:** Impossible edge case — floor suggestion at €1
+- **Currency mismatch in search results (e.g. eBay UK listings):** Filter to EUR listings only
+
+## Technical Requirements
+- Uses Claude API with web search tool enabled (or Anthropic's web search feature)
+- Search query constructed from: item title + category + condition
+- Response parsed for: median price, min price, max price, source count, source names
+- No caching of price data — always fetch fresh to ensure market accuracy
+- Timeout: 20 seconds; show error if exceeded
+- Price field accepts decimal input (e.g. 12.50)
+
+---
+<!-- Sections below are added by subsequent skills -->
+
+## Tech Design (Solution Architect)
+
+### Scope
+PROJ-4 is a **widget on the Item Detail screen** + one API route. It is entirely non-blocking — the user can ignore it and type a price manually.
+
+### Component Structure
+```
+/items/[id]  →  PriceWidget
+├── PriceInput — number field, EUR, always editable
+├── GetSuggestionButton — "Get price suggestion" (shown when title exists)
+├── LoadingState — spinner + "Searching comparable listings…"
+├── SuggestionCard (shown after successful fetch)
+│   ├── SuggestedPrice — large, bold (median)
+│   ├── PriceRange — "Range: €8 – €25 across 14 listings"
+│   ├── Rationale — 1-2 sentence explanation from AI
+│   ├── AcceptButton — fills PriceInput with suggested price
+│   └── DismissButton — hides card, keeps manual entry
+└── ErrorState — "No results found" or network error + retry
+```
+
+### Data Flow
+```
+User taps "Get price suggestion"
+    ↓
+POST /api/price-suggestion  (Next.js API route, server-side)
+  Input: { title, category, condition }
+    ↓
+Server: @anthropic-ai/sdk with web_search tool enabled
+  → Search query: "[title] [condition] kaufen Kleinanzeigen eBay"
+  → Claude searches web, reads listings, extracts prices
+  → Returns structured JSON:
+    { suggestedPrice, min, max, sourceCount, sources[], rationale }
+    ↓
+Client: SuggestionCard rendered with results
+    ↓
+User taps "Accept" → PriceInput.value = suggestedPrice → saved to Dexie item
+```
+
+### API Route: POST /api/price-suggestion
+- Input: `{ title: string, category: string, condition: string }`
+- Calls Claude with `tools: [web_search]` and instructs it to find EUR-priced second-hand listings
+- Applies outlier filtering server-side (IQR method) before returning range
+- Returns: `{ suggestedPrice, min, max, sourceCount, rationale }`
+- Error cases: 422 (no results found), 504 (20s timeout), 503 (API unavailable)
+
+### Key Tech Decisions
+- **Why Claude web search instead of direct scraping?** No scraping infrastructure to maintain; Claude handles parsing of varied page layouts; naturally returns structured output
+- **Why non-blocking widget?** Price suggestion takes 5–10s — forcing users to wait would hurt the "under 2 min" goal; they can skip it entirely
+- **Why server-side outlier filtering?** Prevents Claude from occasionally returning a €1 junk listing or a €5000 new-in-box price from skewing the suggestion
+
+### Dependencies
+- `@anthropic-ai/sdk` — shared with PROJ-1, already in the project
+
+## QA Test Results
+_To be added by /qa_
+
+## Deployment
+_To be added by /deploy_

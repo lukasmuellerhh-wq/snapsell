@@ -1,0 +1,79 @@
+import { NextRequest, NextResponse } from 'next/server'
+import Anthropic from '@anthropic-ai/sdk'
+
+const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
+
+export async function POST(req: NextRequest) {
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return NextResponse.json({ error: 'ANTHROPIC_API_KEY not configured' }, { status: 503 })
+  }
+
+  try {
+    const formData = await req.formData()
+    const files = formData.getAll('images') as File[]
+
+    if (files.length === 0) {
+      return NextResponse.json({ error: 'No images provided' }, { status: 400 })
+    }
+
+    const SUPPORTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const
+    type SupportedType = (typeof SUPPORTED_TYPES)[number]
+
+    const imageContent: Anthropic.ImageBlockParam[] = await Promise.all(
+      files.slice(0, 3).map(async (file) => {
+        const buffer = await file.arrayBuffer()
+        const base64 = Buffer.from(buffer).toString('base64')
+        // HEIC/HEIF and unknown types fall back to 'image/jpeg' — client should have
+        // already converted via normalizeImage(), this is a server-side safety net
+        const rawType = file.type || 'image/jpeg'
+        const mediaType: SupportedType = (SUPPORTED_TYPES as readonly string[]).includes(rawType)
+          ? (rawType as SupportedType)
+          : 'image/jpeg'
+        return {
+          type: 'image' as const,
+          source: { type: 'base64' as const, media_type: mediaType, data: base64 },
+        }
+      }),
+    )
+
+    const response = await client.messages.create({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 1024,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            ...imageContent,
+            {
+              type: 'text',
+              text: `Analysiere diesen Secondhand-Artikel für eine Anzeige auf Kleinanzeigen.de.
+Antworte NUR mit einem validen JSON-Objekt (kein Markdown, kein Text davor oder danach):
+{
+  "title": "Kurzer Titel auf Deutsch, max 60 Zeichen",
+  "description": "Anzeigentext auf Deutsch, 100-300 Wörter, sachlich und ansprechend",
+  "category": "Eine Kategorie aus: Elektronik, Kleidung & Accessoires, Möbel & Wohnen, Bücher & Medien, Sport & Freizeit, Spielzeug & Kinderbedarf, Haushalt & Küche, Fahrzeuge & Zubehör, Garten & Heimwerk, Sonstiges",
+  "condition": "new, like-new, good, fair oder poor",
+  "tags": ["3 bis 8 relevante Suchbegriffe auf Deutsch"],
+  "confidence": "high, medium oder low"
+}`,
+            },
+          ],
+        },
+      ],
+    })
+
+    const text = response.content[0].type === 'text' ? response.content[0].text.trim() : ''
+
+    // Strip any accidental markdown fences
+    const cleaned = text.replace(/^```(?:json)?\n?/i, '').replace(/\n?```$/i, '').trim()
+    const data = JSON.parse(cleaned)
+
+    return NextResponse.json(data)
+  } catch (err) {
+    console.error('[/api/analyze]', err)
+    if (err instanceof SyntaxError) {
+      return NextResponse.json({ error: 'Failed to parse AI response as JSON' }, { status: 422 })
+    }
+    return NextResponse.json({ error: 'Analysis failed' }, { status: 500 })
+  }
+}

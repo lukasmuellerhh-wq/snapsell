@@ -14,7 +14,16 @@
 
 | ID | Feature | Status | Spec | Created |
 |----|---------|--------|------|---------|
+| PROJ-1 | AI Item Analysis from Photos | In Progress | [PROJ-1-ai-item-analysis.md](PROJ-1-ai-item-analysis.md) | 2026-04-11 |
+| PROJ-2 | Item Inventory (Cloud CRUD) | In Progress | [PROJ-2-item-inventory.md](PROJ-2-item-inventory.md) | 2026-04-11 |
+| PROJ-3 | Listing Photo Management (Cloud Storage) | In Progress | [PROJ-3-listing-photo-management.md](PROJ-3-listing-photo-management.md) | 2026-04-11 |
+| PROJ-4 | AI Price Suggestion (Live Web Search) | In Progress | [PROJ-4-ai-price-suggestion.md](PROJ-4-ai-price-suggestion.md) | 2026-04-11 |
+| PROJ-5 | Kleinanzeigen.de Publishing | In Progress | [PROJ-5-kleinanzeigen-publishing.md](PROJ-5-kleinanzeigen-publishing.md) | 2026-04-11 |
+| PROJ-9 | User Authentication & Cloud Backend | Approved | [PROJ-9-user-auth-cloud-backend.md](PROJ-9-user-auth-cloud-backend.md) | 2026-04-11 |
+| PROJ-6 | Item Status Tracking | Planned | [PROJ-6-item-status-tracking.md](PROJ-6-item-status-tracking.md) | 2026-04-11 |
+| PROJ-7 | eBay Integration | Planned | [PROJ-7-ebay-integration.md](PROJ-7-ebay-integration.md) | 2026-04-11 |
+| PROJ-8 | Vinted Integration | Planned | [PROJ-8-vinted-integration.md](PROJ-8-vinted-integration.md) | 2026-04-11 |
 
 <!-- Add features above this line -->
 
-## Next Available ID: PROJ-1
+## Next Available ID: PROJ-10

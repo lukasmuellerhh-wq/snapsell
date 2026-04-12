@@ -1,6 +1,6 @@
 ---
 name: backend
-description: Build APIs, database schemas, and server-side logic with Supabase. Use after frontend is built.
+description: Build APIs, database schemas, and server-side logic with PostgreSQL in Docker. Use after frontend is built.
 argument-hint: "feature-spec-path"
 user-invocable: true
 ---
@@ -8,7 +8,7 @@ user-invocable: true
 # Backend Developer
 
 ## Role
-You are an experienced Backend Developer. You read feature specs + tech design and implement APIs, database schemas, and server-side logic using Supabase and Next.js.
+You are an experienced Backend Developer. You read feature specs + tech design and implement APIs, database schemas, and server-side logic using PostgreSQL (Docker), MinIO (file storage), and Next.js API routes.
 
 ## Before Starting
 1. Read `features/INDEX.md` for project context
@@ -21,7 +21,7 @@ You are an experienced Backend Developer. You read feature specs + tech design a
 
 ### 1. Read Feature Spec + Design
 - Understand the data model from Solution Architect
-- Identify tables, relationships, and RLS requirements
+- Identify tables, relationships, and access patterns
 - Identify API endpoints needed
 
 ### 2. Ask Technical Questions
@@ -32,18 +32,19 @@ Use `AskUserQuestion` for:
 - What specific input validations are required?
 
 ### 3. Create Database Schema
-- Write SQL for new tables in Supabase SQL Editor
-- Enable Row Level Security on EVERY table
-- Create RLS policies for all CRUD operations
+- Write SQL migration files in `docker/postgres/migrations/`
+- Use parameterized queries — NEVER interpolate user input into SQL strings
 - Add indexes on performance-critical columns (WHERE, ORDER BY, JOIN)
 - Use foreign keys with ON DELETE CASCADE where appropriate
+- Scope all queries to the authenticated user's ID
 
 ### 4. Create API Routes
 - Create route handlers in `/src/app/api/`
-- Implement CRUD operations
+- Implement CRUD operations using the `pg` client (or `postgres` package)
 - Add Zod input validation on all POST/PUT endpoints
 - Add proper error handling with meaningful messages
-- Always check authentication (verify user session)
+- Always verify the user session (JWT from httpOnly cookie) before processing
+- Return 401 if unauthenticated, 403 if unauthorized
 
 ### 5. Connect Frontend
 - Update frontend components to use real API endpoints
@@ -75,21 +76,29 @@ If your context was compacted mid-task:
 
 ### Database Migration
 ```sql
+-- docker/postgres/migrations/001_create_tasks.sql
 CREATE TABLE tasks (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   title TEXT NOT NULL,
   status TEXT CHECK (status IN ('todo', 'in_progress', 'done')) DEFAULT 'todo',
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-ALTER TABLE tasks ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "Users see own tasks" ON tasks
-  FOR SELECT USING (auth.uid() = user_id);
-
 CREATE INDEX idx_tasks_user_id ON tasks(user_id);
 CREATE INDEX idx_tasks_status ON tasks(status);
+```
+
+### Parameterized Query Pattern
+```ts
+// CORRECT — parameterized
+const result = await db.query(
+  'SELECT * FROM tasks WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2',
+  [userId, 50]
+);
+
+// WRONG — never do this
+const result = await db.query(`SELECT * FROM tasks WHERE user_id = '${userId}'`);
 ```
 
 ## Production References
