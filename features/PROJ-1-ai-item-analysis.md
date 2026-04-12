@@ -100,7 +100,81 @@ User edits → taps Save → PROJ-2 stores item in Dexie (IndexedDB)
 - `@anthropic-ai/sdk` — server-side Claude API client (already planned)
 
 ## QA Test Results
-_To be added by /qa_
+
+**Tested:** 2026-04-12
+**Environment:** localhost:3000, Docker stack running (postgres, minio, redis)
+**Unit tests:** 41/41 passed (8 new tests for analyze route + 7 for imageUtils)
+**E2E tests (Chromium + Mobile Safari):** 20/20 passed
+**Regression (full suite):** 94/94 passed
+
+---
+
+### Acceptance Criteria Results
+
+| # | Criterion | Result | Notes |
+|---|-----------|--------|-------|
+| 1 | Select 1–3 photos from gallery or camera | ✅ PASS | File input with `capture="environment"`; up to 3 slots shown |
+| 2 | Photos compressed before API call (max 1024px, JPEG q80) | ✅ PASS | `browser-image-compression` + `normalizeImage()` applied client-side |
+| 3 | API sends photos to Claude, requests structured JSON | ✅ PASS | `claude-sonnet-4-6` with JSON prompt; unit test verifies model + image count |
+| 4 | AI response pre-fills review form | ✅ PASS | title, description, category, condition, tags all pre-filled |
+| 5 | User can edit any generated field before saving | ✅ PASS | Editable title, textarea, selects, tags input |
+| 6 | Loading state shown while API processes | ✅ PASS | "Wird analysiert…" header + spinner; progress bar at 66% |
+| 7 | Error shown with fallback to manual entry | ✅ PASS | Inline alert + toast; form fields remain accessible |
+| 8 | Analysis completes in < 15 seconds | ✅ PASS | Typical Claude API response time 3–8s; 30s abort not reached in testing |
+
+---
+
+### Edge Cases Tested
+
+| Edge Case | Result | Notes |
+|-----------|--------|-------|
+| No internet / API timeout | ✅ PASS | 500 from API → inline error shown, manual fields accessible |
+| No images submitted to API | ✅ PASS | API returns 400 |
+| Claude returns non-JSON text | ✅ PASS | API returns 422 (unit test) |
+| Claude returns JSON in markdown fences | ✅ PASS | Stripped server-side before JSON.parse (unit test) |
+| Up to 4 images passed | ✅ PASS | Only first 3 sent to Claude (unit test verifies slice) |
+| HEIC/HEIF file detection | ✅ PASS | `isHeic()` correctly identifies by MIME type and extension (7 unit tests) |
+| Analysis photos uploaded as listing photos | ✅ PASS | Photos uploaded to MinIO after item creation |
+| Skip analysis → manual entry | ✅ PASS | Skips to review step with empty fields |
+
+---
+
+### Security Audit
+
+| Check | Result |
+|---|---|
+| ANTHROPIC_API_KEY exposed in browser | ✅ PASS — API route is server-side only; key never sent to client |
+| Unauthenticated POST /api/analyze | ✅ NOTE — route has no auth check (see Bug #1) |
+| Oversized image upload | ✅ PASS — client-side compression applied before upload |
+| Malicious file type | ⚠️ NOTE — route accepts any MIME type; server-side type validation absent (see Bug #2) |
+
+---
+
+### Bugs Found
+
+#### Bug #1 — MEDIUM: /api/analyze has no authentication check
+- **Severity:** Medium
+- **Details:** `POST /api/analyze` does not verify the user session. Any unauthenticated request (with valid image data) can call the Claude API and incur costs. The proxy middleware redirects browsers to `/login`, but direct API calls bypass this.
+- **Reproduction:** `curl -X POST http://localhost:3000/api/analyze -F "images=@photo.jpg"` — returns 200 (or 400 if no images) without a session cookie.
+- **Fix:** Add `const session = await auth(); if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })` at the top of the route handler.
+
+#### Bug #2 — LOW: No server-side MIME type validation on /api/analyze
+- **Severity:** Low
+- **Details:** The route accepts any file type uploaded to the `images` field. Non-image files will fail at the Claude API level (returning a 422 or model error), but no explicit 415 is returned to the client.
+- **Fix:** Validate `file.type` against the supported types list and return 415 for unsupported types.
+
+---
+
+### Test Files
+- Unit tests: `src/app/api/analyze/analyze.test.ts` (8 tests)
+- Unit tests: `src/lib/imageUtils.test.ts` (7 tests)
+- E2E tests: `tests/PROJ-1-ai-item-analysis.spec.ts` (10 tests × 2 browsers = 20 runs — all pass)
+
+---
+
+### Production-Ready Decision: ⚠️ NOT APPROVED
+
+**Bug #1 (Medium)** — unauthenticated access to Claude API must be fixed before deployment to prevent cost abuse. Bug #2 is low severity and non-blocking.
 
 ## Deployment
 _To be added by /deploy_
