@@ -18,7 +18,6 @@ import {
 } from '@/components/ui/select'
 import { Progress } from '@/components/ui/progress'
 import { toast } from 'sonner'
-import { createItem, addPhoto } from '@/lib/db'
 import { CATEGORIES, CONDITIONS, type ItemCondition } from '@/lib/types'
 import { Camera, ImagePlus, X, Sparkles, ChevronLeft, Loader2, AlertCircle } from 'lucide-react'
 
@@ -37,12 +36,11 @@ export default function NewItemPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [step, setStep] = useState<Step>('capture')
-  const [analysisFiles, setAnalysisFiles] = useState<File[]>([]) // 1-3 photos for AI
+  const [analysisFiles, setAnalysisFiles] = useState<File[]>([])
   const [previewUrls, setPreviewUrls] = useState<string[]>([])
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null)
   const [analysisFailed, setAnalysisFailed] = useState(false)
 
-  // Review form state
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState('')
@@ -84,7 +82,6 @@ export default function NewItemPage() {
     try {
       const formData = new FormData()
       for (const file of analysisFiles) {
-        // Convert HEIC/HEIF → JPEG before compression (Claude API doesn't accept HEIC)
         const normalized = await normalizeImage(file)
         const compressed = await imageCompression(normalized, {
           maxSizeMB: 0.5,
@@ -131,45 +128,37 @@ export default function NewItemPage() {
     }
     setSaving(true)
     try {
-      const item = await createItem({
-        title: title.trim(),
-        description,
-        category,
-        condition,
-        tags,
-        price: null,
-        currency: 'EUR',
-        status: 'draft',
-        photoIds: [],
-        publishedUrl: null,
+      // 1. Create item
+      const createRes = await fetch('/api/items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: title.trim(),
+          description,
+          category,
+          condition,
+          tags,
+          price: null,
+          currency: 'EUR',
+          status: 'draft',
+        }),
       })
+      if (!createRes.ok) throw new Error(`Create failed: ${createRes.status}`)
+      const item = await createRes.json()
 
-      // Add AI analysis photos as listing photos too
-      const photoIds: string[] = []
+      // 2. Upload analysis photos as listing photos
       for (const file of analysisFiles) {
-        // Normalize HEIC before compressing for storage
         const normalized = await normalizeImage(file)
-        const fullBlob = await imageCompression(normalized, {
+        const compressed = await imageCompression(normalized, {
           maxSizeMB: 5,
           maxWidthOrHeight: 1920,
           useWebWorker: true,
           fileType: 'image/jpeg',
           initialQuality: 0.85,
         })
-        const thumbBlob = await imageCompression(normalized, {
-          maxSizeMB: 0.05,
-          maxWidthOrHeight: 200,
-          useWebWorker: true,
-          fileType: 'image/jpeg',
-        })
-        const hash = await computeHash(await normalized.arrayBuffer())
-        const photo = await addPhoto(item.id, fullBlob, thumbBlob, hash)
-        photoIds.push(photo.id)
-      }
-
-      if (photoIds.length > 0) {
-        const { updateItem } = await import('@/lib/db')
-        await updateItem(item.id, { photoIds })
+        const formData = new FormData()
+        formData.append('file', compressed, 'photo.jpg')
+        await fetch(`/api/items/${item.id}/photos`, { method: 'POST', body: formData })
       }
 
       toast.success('Artikel gespeichert!')
@@ -199,7 +188,6 @@ export default function NewItemPage() {
             {step === 'review' && 'Artikel prüfen'}
           </h1>
         </div>
-        {/* Step progress */}
         <div className="max-w-2xl mx-auto px-4 pb-2">
           <Progress value={step === 'capture' ? 33 : step === 'analyzing' ? 66 : 100} className="h-1" />
         </div>
@@ -217,7 +205,6 @@ export default function NewItemPage() {
               </p>
             </div>
 
-            {/* Photo grid */}
             <div className="grid grid-cols-3 gap-3">
               {previewUrls.map((url, i) => (
                 <div key={i} className="relative aspect-square rounded-xl overflow-hidden bg-muted">
@@ -402,11 +389,4 @@ export default function NewItemPage() {
       )}
     </div>
   )
-}
-
-async function computeHash(buffer: ArrayBuffer): Promise<string> {
-  const hashBuffer = await crypto.subtle.digest('SHA-256', buffer)
-  return Array.from(new Uint8Array(hashBuffer))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('')
 }

@@ -1,25 +1,23 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '@/lib/db'
 import { ItemCard } from '@/components/ItemCard'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Plus, Search, Settings, Package } from 'lucide-react'
+import type { Item } from '@/lib/types'
 
 export default function Home() {
+  const [items, setItems] = useState<Item[] | undefined>(undefined)
   const [query, setQuery] = useState('')
 
-  const items = useLiveQuery(
-    () =>
-      db.items
-        .orderBy('updated_at')
-        .reverse()
-        .toArray(),
-    [],
-  )
+  useEffect(() => {
+    fetch('/api/items')
+      .then((r) => r.json())
+      .then((data) => setItems(data.items ?? []))
+      .catch(() => setItems([]))
+  }, [])
 
   const filtered = (items ?? []).filter(
     (item) =>

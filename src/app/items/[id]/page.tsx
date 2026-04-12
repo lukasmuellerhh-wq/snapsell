@@ -27,7 +27,6 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { toast } from 'sonner'
-import { db, updateItem, deleteItem } from '@/lib/db'
 import { CATEGORIES, CONDITIONS, type Item, type ItemCondition } from '@/lib/types'
 import { PhotoGallery } from '@/components/PhotoGallery'
 import { PriceWidget } from '@/components/PriceWidget'
@@ -42,7 +41,6 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
-  // Form state (mirrors item fields)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState('')
@@ -50,29 +48,43 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
   const [tags, setTags] = useState<string[]>([])
   const [tagInput, setTagInput] = useState('')
   const [price, setPrice] = useState<number | null>(null)
-  const [photoIds, setPhotoIds] = useState<string[]>([])
+  const [photoKeys, setPhotoKeys] = useState<string[]>([])
+  const [photoUrls, setPhotoUrls] = useState<string[]>([])
 
   useEffect(() => {
-    db.items.get(id).then((found) => {
-      if (!found) { router.replace('/'); return }
-      setItem(found)
-      setTitle(found.title)
-      setDescription(found.description)
-      setCategory(found.category)
-      setCondition(found.condition)
-      setTags(found.tags)
-      setPrice(found.price)
-      setPhotoIds(found.photoIds)
-      setLoading(false)
-    })
+    fetch(`/api/items/${id}`)
+      .then((r) => {
+        if (r.status === 404) { router.replace('/'); return null }
+        return r.json()
+      })
+      .then((data: Item | null) => {
+        if (!data) return
+        setItem(data)
+        setTitle(data.title)
+        setDescription(data.description)
+        setCategory(data.category)
+        setCondition(data.condition)
+        setTags(data.tags)
+        setPrice(data.price)
+        setPhotoKeys(data.photoKeys)
+        setPhotoUrls(data.photoUrls ?? [])
+        setLoading(false)
+      })
+      .catch(() => { router.replace('/') })
   }, [id, router])
 
   const save = async () => {
     if (!title.trim()) { toast.error('Bitte Titel eingeben'); return }
     setSaving(true)
     try {
-      await updateItem(id, { title: title.trim(), description, category, condition, tags, price, photoIds })
-      setItem((prev) => prev ? { ...prev, title: title.trim(), description, category, condition, tags, price, photoIds } : prev)
+      const res = await fetch(`/api/items/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: title.trim(), description, category, condition, tags, price }),
+      })
+      if (!res.ok) throw new Error()
+      const updated: Item = await res.json()
+      setItem(updated)
       toast.success('Gespeichert')
     } catch {
       toast.error('Fehler beim Speichern')
@@ -82,9 +94,15 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
   }
 
   const handleDelete = async () => {
-    await deleteItem(id)
+    const res = await fetch(`/api/items/${id}`, { method: 'DELETE' })
+    if (!res.ok) { toast.error('Fehler beim Löschen'); return }
     toast.success('Artikel gelöscht')
     router.replace('/')
+  }
+
+  const handlePhotoKeysChange = (keys: string[], urls: string[]) => {
+    setPhotoKeys(keys)
+    setPhotoUrls(urls)
   }
 
   const addTag = () => {
@@ -139,7 +157,12 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
       <main className="flex-1 max-w-2xl mx-auto w-full px-4 py-5 pb-28 space-y-6">
 
         {/* Photos */}
-        <PhotoGallery itemId={id} photoIds={photoIds} onPhotoIdsChange={setPhotoIds} />
+        <PhotoGallery
+          itemId={id}
+          photoKeys={photoKeys}
+          photoUrls={photoUrls}
+          onPhotoKeysChange={handlePhotoKeysChange}
+        />
 
         <Separator />
 
@@ -235,7 +258,10 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
 
         {/* Publish */}
         {item && (
-          <PublishSection item={{ ...item, title, description, category, condition, tags, price, photoIds }} />
+          <PublishSection
+            item={{ ...item, title, description, category, condition, tags, price, photoKeys }}
+            onItemUpdate={(updates) => setItem((prev) => prev ? { ...prev, ...updates } : prev)}
+          />
         )}
       </main>
 

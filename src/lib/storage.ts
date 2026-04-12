@@ -54,3 +54,11 @@ export async function getPhotoUrl(key: string): Promise<string> {
 export async function deletePhoto(key: string): Promise<void> {
   await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }))
 }
+
+/**
+ * Construct the MinIO key from its components.
+ * photo_keys stores just the photoId UUID; the full key is reconstructed server-side.
+ */
+export function photoKey(userId: string, itemId: string, photoId: string): string {
+  return `${userId}/${itemId}/${photoId}.jpg`
+}

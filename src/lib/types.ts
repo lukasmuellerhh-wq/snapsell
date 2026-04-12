@@ -11,29 +11,23 @@ export interface Item {
   price: number | null
   currency: string
   status: ItemStatus
-  photoIds: string[]
+  photoKeys: string[]     // array of photoId UUIDs (MinIO key = userId/itemId/photoId.jpg)
   publishedUrl: string | null
-  created_at: number
-  updated_at: number
+  createdAt: string       // ISO timestamp
+  updatedAt: string       // ISO timestamp
+  // Optional: populated by GET /api/items (list) and GET /api/items/[id]
+  photoUrls?: string[]    // pre-signed MinIO URLs, parallel to photoKeys
+  coverUrl?: string | null
 }
 
-export interface Photo {
-  id: string
-  itemId: string
-  blob: Blob
-  thumbnailBlob: Blob
-  hash: string
-  created_at: number
-}
+export type NewItem = Omit<Item, 'id' | 'createdAt' | 'updatedAt' | 'photoUrls' | 'coverUrl'>
 
 export interface AppSettings {
   postcode: string
   city: string
   kaEmail: string
-  kaPassword: string // stored encrypted via Web Crypto
+  kaPassword: string
 }
-
-export type NewItem = Omit<Item, 'id' | 'created_at' | 'updated_at'>
 
 export const CATEGORIES = [
   'Elektronik',

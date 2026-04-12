@@ -1,10 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
-import { db } from '@/lib/db'
 import { type Item, STATUS_LABELS, type ItemStatus } from '@/lib/types'
 import { ImageIcon } from 'lucide-react'
 
@@ -19,24 +17,6 @@ interface ItemCardProps {
 }
 
 export function ItemCard({ item }: ItemCardProps) {
-  const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (item.photoIds.length === 0) return
-    let objectUrl: string | null = null
-
-    db.photos.get(item.photoIds[0]).then((photo) => {
-      if (photo) {
-        objectUrl = URL.createObjectURL(photo.thumbnailBlob)
-        setThumbnailUrl(objectUrl)
-      }
-    })
-
-    return () => {
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
-    }
-  }, [item.photoIds])
-
   const priceLabel =
     item.price === null
       ? null
@@ -49,9 +29,9 @@ export function ItemCard({ item }: ItemCardProps) {
       <Card className="overflow-hidden hover:shadow-md transition-shadow cursor-pointer group">
         {/* Thumbnail */}
         <div className="aspect-square bg-muted relative overflow-hidden">
-          {thumbnailUrl ? (
+          {item.coverUrl ? (
             <img
-              src={thumbnailUrl}
+              src={item.coverUrl}
               alt={item.title || 'Artikel'}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
             />

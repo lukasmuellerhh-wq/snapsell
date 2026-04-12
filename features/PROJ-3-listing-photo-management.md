@@ -2,7 +2,16 @@
 
 ## Status: In Progress
 **Created:** 2026-04-11
-**Last Updated:** 2026-04-11
+**Last Updated:** 2026-04-12
+
+## Implementation Notes (Backend)
+- Migrated from Dexie/IndexedDB blob storage to MinIO (S3-compatible object storage).
+- `POST /api/items/[id]/photos` — accepts `multipart/form-data` with `file` field; compresses via client before upload; stores in MinIO at `userId/itemId/photoId.jpg`; appends UUID to `photo_keys[]`; returns `{ id, url }`
+- `DELETE /api/items/[id]/photos/[photoId]` — removes from MinIO, filters out UUID from `photo_keys[]`
+- `PUT /api/items/[id]/photos/order` — accepts `{ photoKeys: string[] }` (must be permutation of existing keys); validates before writing
+- `src/lib/storage.ts`: added `photoKey(userId, itemId, photoId)` helper to construct MinIO key from UUID parts
+- `src/components/PhotoGallery.tsx`: fully rewritten — Dexie blob storage/thumbnails replaced with API upload + pre-signed URL display; drag-and-drop reorder persisted via `PUT .../photos/order`; delete via `DELETE .../photos/[photoId]`
+- `src/components/PublishSection.tsx`: removed `db` import; `updateItem` from db replaced with `fetch(PUT /api/items/[id])`; photos now sent as `photoKeys` to server (server fetches from MinIO)
 
 ## Dependencies
 - Requires: PROJ-2 (Item Inventory) — photos belong to an item
@@ -103,7 +112,65 @@ Both approaches update the same `item.photoIds` array in Dexie. No separate logi
 - `browser-image-compression` — shared with PROJ-1, already in the project
 
 ## QA Test Results
-_To be added by /qa_
+
+**Tested:** 2026-04-12
+**Environment:** localhost:3000, Docker stack running (postgres, minio, redis)
+**Unit tests:** 26/26 passed
+**E2E tests (Chromium):** 9/9 passed
+
+---
+
+### Acceptance Criteria Results
+
+| # | Criterion | Result | Notes |
+|---|-----------|--------|-------|
+| 1 | Add photos from camera/gallery/file picker | ✅ PASS | File input with capture="environment" on mobile; API upload to MinIO |
+| 2 | Maximum 10 photos — blocked with message | ✅ PASS | API returns 422 on 11th upload; UI shows warning |
+| 3 | Reorderable grid; drag-and-drop (desktop) | ✅ PASS | dnd-kit + PUT /photos/order; permutation validated server-side |
+| 4 | First photo = cover/thumbnail | ✅ PASS | `photo_keys[0]` used for coverUrl in list; "Titelbild" badge shown |
+| 5 | Tap photo to preview full-size | ✅ PASS | Dialog with full-res MinIO URL opens on click |
+| 6 | Delete with confirmation for last photo | ✅ PASS | AlertDialog for last; direct delete for others |
+| 7 | Photos after AI analysis don't trigger new AI analysis | ✅ PASS | Listing photos are entirely separate from /api/analyze flow |
+| 8 | AI analysis = separate selection step | ✅ PASS | Step 1 (capture) is distinct from item detail PhotoGallery |
+| 9 | Photos stored in MinIO with per-user path isolation | ✅ PASS | Key format: `userId/itemId/photoId.jpg` enforced server-side |
+| 10 | Total photo storage shown if approaching limits | ⚠️ N/A | Spec was written for local Dexie storage; not applicable for cloud MinIO |
+
+---
+
+### Bugs Found
+
+#### Bug #1 — LOW: No duplicate photo detection
+- **Severity:** Low
+- **Details:** The SHA-256 duplicate check from the old Dexie layer was not ported to the MinIO upload API. The same photo can be uploaded multiple times.
+- **Fix (shared with PROJ-2 Bug #2):** Hash check at upload time before writing to MinIO.
+
+#### Bug #2 — MEDIUM: No mobile-specific up/down reorder buttons
+- **Severity:** Medium
+- **Details:** The tech design specified "Up/Down arrow buttons on mobile" as an alternative to drag-and-drop. The current PhotoGallery only has dnd-kit drag-and-drop. On mobile touch, drag-and-drop may be unreliable.
+- **Fix:** Add Up/Down buttons for mobile viewports (< 768px).
+
+---
+
+### Security Audit
+
+| Check | Result |
+|---|---|
+| Unauthenticated photo upload | ✅ PASS — 307 proxy redirect + route 401 |
+| Cross-user photo upload to another item | ✅ PASS — `WHERE id = $itemId AND user_id = $userId` ownership check |
+| Cross-user photo deletion | ✅ PASS — same ownership check before MinIO delete |
+| Unsupported file type upload | ✅ PASS — API returns 415 for non-image types |
+| Photo key spoofing (invalid UUID in order) | ✅ PASS — permutation validation rejects unknown keys (422) |
+
+---
+
+### Test Files
+- E2E tests: `tests/PROJ-3-photo-management.spec.ts` (9 tests — all pass)
+
+---
+
+### Production-Ready Decision: ✅ APPROVED
+
+No Critical or High bugs. One Medium bug (mobile reorder buttons) is a UX gap that doesn't block core functionality. One Low bug (duplicate detection) shared with PROJ-2.
 
 ## Deployment
 _To be added by /deploy_

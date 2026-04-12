@@ -14,17 +14,16 @@ import {
 import { toast } from 'sonner'
 import { loadSettings, saveSettings, encryptPassword, decryptPassword } from '@/lib/settings'
 import type { Item } from '@/lib/types'
-import { db } from '@/lib/db'
-import { updateItem } from '@/lib/db'
 import { ExternalLink, Loader2, CheckCircle, AlertCircle, Send } from 'lucide-react'
 
 type JobStatus = 'idle' | 'submitting' | 'queued' | 'running' | 'done' | 'failed'
 
 interface PublishSectionProps {
   item: Item
+  onItemUpdate: (updates: Partial<Item>) => void
 }
 
-export function PublishSection({ item }: PublishSectionProps) {
+export function PublishSection({ item, onItemUpdate }: PublishSectionProps) {
   const [status, setStatus] = useState<JobStatus>('idle')
   const [jobId, setJobId] = useState<string | null>(null)
   const [listingUrl, setListingUrl] = useState<string | null>(item.publishedUrl)
@@ -53,7 +52,13 @@ export function PublishSection({ item }: PublishSectionProps) {
           clearInterval(interval)
           setStatus('done')
           setListingUrl(data.listingUrl)
-          await updateItem(item.id, { publishedUrl: data.listingUrl, status: 'published' })
+          // Update item via API
+          await fetch(`/api/items/${item.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ publishedUrl: data.listingUrl, status: 'published' }),
+          })
+          onItemUpdate({ publishedUrl: data.listingUrl, status: 'published' })
           toast.success('Erfolgreich auf Kleinanzeigen veröffentlicht!')
         } else if (data.status === 'failed') {
           clearInterval(interval)
@@ -68,7 +73,7 @@ export function PublishSection({ item }: PublishSectionProps) {
       }
     }, 3000)
     return () => clearInterval(interval)
-  }, [jobId, status, item.id])
+  }, [jobId, status, item.id, onItemUpdate])
 
   const saveCredentials = async () => {
     if (!kaEmail || !kaPassword) { toast.error('E-Mail und Passwort erforderlich'); return }
@@ -98,16 +103,6 @@ export function PublishSection({ item }: PublishSectionProps) {
     setErrorMessage(null)
 
     try {
-      // Collect photos
-      const photos = await Promise.all(
-        item.photoIds.slice(0, 10).map(async (id) => {
-          const p = await db.photos.get(id)
-          if (!p) return null
-          const arr = await p.blob.arrayBuffer()
-          return { base64: btoa(String.fromCharCode(...new Uint8Array(arr))), type: p.blob.type }
-        }),
-      )
-
       // Get decrypted password
       const settings = loadSettings()
       let password = ''
@@ -125,9 +120,9 @@ export function PublishSection({ item }: PublishSectionProps) {
             price: item.price,
             category: item.category,
             condition: item.condition,
+            photoKeys: item.photoKeys,  // server fetches from MinIO
           },
           credentials: { email: settings.kaEmail, password },
-          photos: photos.filter(Boolean),
         }),
       })
 

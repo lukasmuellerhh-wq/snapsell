@@ -2,7 +2,22 @@
 
 ## Status: In Progress
 **Created:** 2026-04-11
-**Last Updated:** 2026-04-11
+**Last Updated:** 2026-04-12
+
+## Implementation Notes (Backend)
+- Migrated from Dexie/IndexedDB to PostgreSQL. `items` table was already created by PROJ-9's `001_init.sql`.
+- `GET /api/items` — list, scoped to session user, includes `coverUrl` (pre-signed MinIO URL for first photo)
+- `POST /api/items` — create, Zod validation, returns 201
+- `GET /api/items/[id]` — get with `photoUrls[]` (pre-signed URLs for all photos)
+- `PUT /api/items/[id]` — update, ownership check (404 for wrong user)
+- `DELETE /api/items/[id]` — deletes item + all MinIO photos via `Promise.allSettled`
+- `src/lib/types.ts`: `Item.photoIds` renamed to `Item.photoKeys`; timestamps changed from `number` to `string` (ISO)
+- `src/lib/db.ts`: Dexie layer removed; `dexie` and `dexie-react-hooks` packages uninstalled
+- `src/app/page.tsx`: `useLiveQuery` replaced with `useEffect + fetch('/api/items')`
+- `src/app/items/new/page.tsx`: `createItem()` from db replaced with `POST /api/items`
+- `src/app/items/[id]/page.tsx`: all db calls replaced with API fetch
+- `src/components/ItemCard.tsx`: Dexie blob thumbnail replaced with `item.coverUrl` (pre-signed URL)
+- Tests: `src/app/api/items/items.test.ts` (5 tests), `src/app/api/items/[id]/item.test.ts` (7 tests) — all pass
 
 ## Dependencies
 - Requires: PROJ-1 (AI Item Analysis) — items are created from AI analysis results
@@ -133,7 +148,68 @@ Keeping photos in a separate table means loading the item list never touches pho
 - `dexie-react-hooks` — `useLiveQuery` for reactive UI updates
 
 ## QA Test Results
-_To be added by /qa_
+
+**Tested:** 2026-04-12
+**Environment:** localhost:3000, Docker stack running (postgres, minio, redis)
+**Unit tests:** 26/26 passed (12 new tests for items API)
+**E2E tests (Chromium):** 13/13 passed
+
+---
+
+### Acceptance Criteria Results
+
+| # | Criterion | Result | Notes |
+|---|-----------|--------|-------|
+| 1 | Home screen shows grid with thumbnail, title, price, status badge | ✅ PASS | coverUrl from MinIO pre-signed URL; status badge rendered |
+| 2 | Each item has all required fields | ✅ PASS | All fields present in DB schema and API response |
+| 3 | Create new item via AI or manually | ✅ PASS | Both flows tested; manual skip + API POST working |
+| 4 | Open item detail/edit screen with all fields editable | ✅ PASS | All fields editable and persisted via PUT API |
+| 5 | Delete item with confirmation dialog | ✅ PASS | AlertDialog shown; item removed from DB + MinIO photos |
+| 6 | Data persisted (survives page refresh) | ✅ PASS | PostgreSQL persistence verified |
+| 7 | Empty state shown when no items | ✅ PASS | Empty state CTA rendered correctly |
+| 8 | Items sorted by most recently updated | ✅ PASS | `ORDER BY updated_at DESC` in query |
+| 9 | Search by title keyword | ✅ PASS | Client-side filter; "no results" state also tested |
+
+---
+
+### Bugs Found
+
+#### Bug #1 — LOW: No pagination — GET /api/items has a hard LIMIT 200
+- **Severity:** Low
+- **Details:** The list endpoint returns at most 200 items. Users with more than 200 items will not see older ones.
+- **Fix:** Add cursor-based or offset pagination to the list API and frontend.
+
+#### Bug #2 — LOW: Duplicate photo detection removed
+- **Severity:** Low
+- **Details:** The old Dexie layer detected duplicate photos via SHA-256 hash. The new MinIO upload API has no duplicate detection — uploading the same file twice creates two objects.
+- **Fix:** Add a hash field to the photo keys structure or check at upload time.
+
+---
+
+### Security Audit
+
+| Check | Result |
+|---|---|
+| Unauthenticated GET /api/items | ✅ PASS — proxy redirects 307 to /login; route also returns 401 |
+| Unauthenticated POST /api/items | ✅ PASS — same proxy + route double check |
+| Unauthenticated DELETE /api/items/[id] | ✅ PASS — 401 from route |
+| Cross-user item access | ✅ PASS — queries scoped `AND user_id = $userId`; wrong-user returns 404 |
+| SQL injection | ✅ PASS — postgres tagged template literals (parameterized) |
+| XSS | ✅ PASS — React escapes all output |
+| Authorization on photo upload | ✅ PASS — ownership check before MinIO write |
+
+---
+
+### Test Files
+- Unit tests: `src/app/api/items/items.test.ts` (5 tests)
+- Unit tests: `src/app/api/items/[id]/item.test.ts` (7 tests)
+- E2E tests: `tests/PROJ-2-item-inventory.spec.ts` (13 tests — all pass)
+
+---
+
+### Production-Ready Decision: ✅ APPROVED
+
+No Critical or High bugs. Two Low severity issues (pagination limit, duplicate photos) are non-blocking for MVP.
 
 ## Deployment
 _To be added by /deploy_
