@@ -1,6 +1,6 @@
 # PROJ-1: AI Item Analysis from Photos
 
-## Status: Approved
+## Status: Deployed
 **Created:** 2026-04-11
 **Last Updated:** 2026-04-12
 
@@ -186,4 +186,9 @@ User edits → taps Save → PROJ-2 stores item in Dexie (IndexedDB)
 Both bugs fixed. No Critical or High bugs remaining. All 43 unit tests and 22 E2E tests pass.
 
 ## Deployment
-_To be added by /deploy_
+
+**Deployed:** 2026-04-12
+**Environment:** Local Docker stack (localhost:3000)
+**Services:** PostgreSQL + MinIO + Redis in Docker Compose; Next.js via `npm run dev`
+**No database migrations required** — feature is API-only (`/api/analyze` + `/items/new` page)
+**API Key:** `ANTHROPIC_API_KEY` configured in `.env.local`; never exposed to client
