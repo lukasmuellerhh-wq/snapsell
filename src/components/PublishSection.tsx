@@ -172,7 +172,7 @@ export function PublishSection({ item, onItemUpdate }: PublishSectionProps) {
             size="sm"
             variant="outline"
             className="w-full border-emerald-300 text-emerald-800 hover:bg-emerald-100"
-            onClick={() => { setStatus('idle'); setJobId(null); setErrorMessage(null) }}
+            onClick={() => { setStatus('idle'); setJobId(null); setErrorMessage(null); setListingUrl(null) }}
           >
             <Send className="w-3 h-3 mr-2" />
             Erneut veröffentlichen
