@@ -50,6 +50,30 @@ export async function runPublishBot(item: ItemData, credentials: Credentials, jo
   const page = await context.newPage()
   const screenshotPaths: string[] = []
 
+  // Auto-dismiss the GDPR/cookie consent banner whenever it appears in the DOM.
+  // Kleinanzeigen re-renders it as a React component after navigations, so we
+  // use a MutationObserver that fires on every DOM change throughout the session.
+  await page.addInitScript(`
+    (function() {
+      function tryAccept() {
+        // Simple accept button
+        var btn = document.querySelector('[data-testid="gdpr-banner-accept"]');
+        if (btn) { btn.click(); return; }
+        // Full modal "Alle akzeptieren"
+        var btns = document.querySelectorAll('button');
+        for (var i = 0; i < btns.length; i++) {
+          if (btns[i].textContent && btns[i].textContent.trim() === 'Alle akzeptieren') {
+            btns[i].click(); return;
+          }
+        }
+      }
+      // Run immediately and on every DOM mutation
+      tryAccept();
+      var observer = new MutationObserver(tryAccept);
+      observer.observe(document.documentElement, { childList: true, subtree: true });
+    })();
+  `)
+
   const screenshot = async (label: string) => {
     const p = await takeScreenshot(page, label, jobId)
     if (p) screenshotPaths.push(p)
@@ -171,7 +195,8 @@ async function fillListingDetails(page: Page, item: ItemData, localPhotoPaths: s
     await setLocation(page, item.postcode)
   }
 
-  // Photos
+  // Photos — dismiss banner one more time right before upload in case it re-appeared
+  await dismissCookieBanner(page)
   if (localPhotoPaths.length > 0) {
     await uploadPhotos(page, localPhotoPaths)
   } else {
