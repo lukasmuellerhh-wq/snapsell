@@ -50,29 +50,13 @@ export async function runPublishBot(item: ItemData, credentials: Credentials, jo
   const page = await context.newPage()
   const screenshotPaths: string[] = []
 
-  // Auto-dismiss the GDPR/cookie consent banner whenever it appears in the DOM.
-  // Kleinanzeigen re-renders it as a React component after navigations, so we
-  // use a MutationObserver that fires on every DOM change throughout the session.
-  await page.addInitScript(`
-    (function() {
-      function tryAccept() {
-        // Simple accept button
-        var btn = document.querySelector('[data-testid="gdpr-banner-accept"]');
-        if (btn) { btn.click(); return; }
-        // Full modal "Alle akzeptieren"
-        var btns = document.querySelectorAll('button');
-        for (var i = 0; i < btns.length; i++) {
-          if (btns[i].textContent && btns[i].textContent.trim() === 'Alle akzeptieren') {
-            btns[i].click(); return;
-          }
-        }
-      }
-      // Run immediately and on every DOM mutation
-      tryAccept();
-      var observer = new MutationObserver(tryAccept);
-      observer.observe(document.documentElement, { childList: true, subtree: true });
-    })();
-  `)
+  // Continuously dismiss the GDPR/cookie consent banner using Playwright (not in-page JS).
+  // The modal is a React component that re-mounts after every navigation.
+  // In-page element.click() doesn't reliably dismiss it — Playwright's click() does.
+  // We poll every 800ms for the duration of the bot run.
+  const bannerPoller = setInterval(() => {
+    dismissCookieBanner(page).catch(() => {})
+  }, 800)
 
   const screenshot = async (label: string) => {
     const p = await takeScreenshot(page, label, jobId)
@@ -104,6 +88,7 @@ export async function runPublishBot(item: ItemData, credentials: Credentials, jo
     await screenshot('error')
     throw err
   } finally {
+    clearInterval(bannerPoller)
     await browser.close()
     fs.rmSync(tempDir, { recursive: true, force: true })
   }
@@ -288,21 +273,25 @@ async function setLocation(page: Page, postcode: string): Promise<void> {
 async function uploadPhotos(page: Page, localPhotoPaths: string[]): Promise<void> {
   console.log(`[bot] uploading ${localPhotoPaths.length} photo(s): ${localPhotoPaths.join(', ')}`)
 
-  // Codegen-recorded selector: the upload zone is a button with this exact text.
-  // setInputFiles on the button element is what Playwright codegen recorded.
+  // The upload zone is a <button> — not an <input type="file">.
+  // Clicking it opens a native file chooser. We intercept that chooser event
+  // and set files on it — this is the correct Playwright pattern for custom upload UIs.
   const uploadBtn = page.getByRole('button', { name: /Zieh deine Fotos hier/i }).first()
 
   try {
     await uploadBtn.waitFor({ state: 'visible', timeout: 10_000 })
-    await uploadBtn.setInputFiles(localPhotoPaths)
-    console.log('[bot] setInputFiles on upload button succeeded')
+    const [fileChooser] = await Promise.all([
+      page.waitForEvent('filechooser', { timeout: 10_000 }),
+      uploadBtn.click(),
+    ])
+    await fileChooser.setFiles(localPhotoPaths)
+    console.log('[bot] photo file chooser: files set successfully')
   } catch (err) {
-    console.warn('[bot] setInputFiles on upload button failed:', err)
-    console.warn('[bot] skipping photo upload')
+    console.warn('[bot] photo upload failed:', err)
     return
   }
 
-  // Wait for thumbnails to appear
+  // Wait for thumbnails to render
   await page.waitForTimeout(4_000)
   console.log('[bot] photo upload step complete')
 }
@@ -400,8 +389,13 @@ async function extractListingUrl(page: Page): Promise<string> {
 
 async function downloadPhoto(url: string, dir: string, index: number): Promise<string | null> {
   try {
+    console.log(`[bot] downloading photo ${index} from: ${url.slice(0, 120)}…`)
     const response = await fetch(url, { signal: AbortSignal.timeout(15_000) })
-    if (!response.ok) return null
+    if (!response.ok) {
+      const body = await response.text().catch(() => '')
+      console.warn(`[bot] photo ${index} download failed: HTTP ${response.status} — ${body.slice(0, 200)}`)
+      return null
+    }
     const contentType = response.headers.get('content-type') ?? 'image/jpeg'
     const ext = contentType.includes('png') ? 'png' : contentType.includes('webp') ? 'webp' : 'jpg'
     const filePath = path.join(dir, `photo-${index}.${ext}`)
