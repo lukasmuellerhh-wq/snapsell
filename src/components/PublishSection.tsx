@@ -115,12 +115,13 @@ export function PublishSection({ item, onItemUpdate }: PublishSectionProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           item: {
+            id: item.id,
             title: item.title,
             description: item.description,
             price: item.price,
             category: item.category,
             condition: item.condition,
-            photoKeys: item.photoKeys,  // server fetches from MinIO
+            photoKeys: item.photoKeys,  // server reconstructs full S3 key using userId + itemId
           },
           credentials: { email: settings.kaEmail, password },
         }),

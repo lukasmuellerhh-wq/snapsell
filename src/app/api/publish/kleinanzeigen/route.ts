@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
-import { getPhotoUrlInternal } from '@/lib/storage'
+import { getPhotoUrlInternal, photoKey } from '@/lib/storage'
 
 /**
  * Kleinanzeigen Publishing API
@@ -44,11 +44,16 @@ export async function POST(req: NextRequest) {
 
   // Convert photoKeys → presigned MinIO URLs signed for the Docker-internal hostname
   // so ka-automation (running inside Docker) can fetch them directly from minio:9000.
+  // photoKeys are bare UUIDs — the full S3 key is userId/itemId/photoId.jpg
+  const userId = session.user?.id as string
   const payload = body as Record<string, unknown>
   const item = payload.item as Record<string, unknown> | undefined
   if (item && Array.isArray(item.photoKeys) && item.photoKeys.length > 0) {
+    const itemId = item.id as string
     item.photoUrls = await Promise.all(
-      (item.photoKeys as string[]).map((key) => getPhotoUrlInternal(key))
+      (item.photoKeys as string[]).map((photoId) =>
+        getPhotoUrlInternal(photoKey(userId, itemId, photoId))
+      )
     )
     delete item.photoKeys
   }
