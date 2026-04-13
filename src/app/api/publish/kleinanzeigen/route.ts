@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { auth } from '@/lib/auth'
+import { getPhotoUrl } from '@/lib/storage'
 
 /**
  * Kleinanzeigen Publishing API
@@ -18,6 +20,9 @@ import { NextRequest, NextResponse } from 'next/server'
 const KA_SERVICE_URL = process.env.KA_AUTOMATION_URL || 'http://localhost:4000'
 
 export async function POST(req: NextRequest) {
+  const session = await auth()
+  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
   let body: unknown
   try {
     body = await req.json()
@@ -37,11 +42,21 @@ export async function POST(req: NextRequest) {
     )
   }
 
+  // Convert photoKeys → presigned MinIO URLs so the bot can download the photos
+  const payload = body as Record<string, unknown>
+  const item = payload.item as Record<string, unknown> | undefined
+  if (item && Array.isArray(item.photoKeys) && item.photoKeys.length > 0) {
+    item.photoUrls = await Promise.all(
+      (item.photoKeys as string[]).map((key) => getPhotoUrl(key))
+    )
+    delete item.photoKeys
+  }
+
   try {
     const res = await fetch(`${KA_SERVICE_URL}/jobs`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(10_000),
     })
 
@@ -62,6 +77,9 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
+  const session = await auth()
+  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
   const jobId = req.nextUrl.searchParams.get('jobId')
   if (!jobId) {
     return NextResponse.json({ error: 'Missing jobId' }, { status: 400 })

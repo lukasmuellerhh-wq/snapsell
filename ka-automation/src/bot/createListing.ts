@@ -258,12 +258,49 @@ async function setLocation(page: Page, postcode: string): Promise<void> {
 async function uploadPhotos(page: Page, localPhotoPaths: string[]): Promise<void> {
   console.log(`[bot] uploading ${localPhotoPaths.length} photo(s)`)
   try {
-    const fileInput = page.locator('input[type="file"]').first()
+    // Kleinanzeigen uses a hidden file input — setInputFiles works on hidden inputs
+    // Try multiple selectors in order of specificity
+    const selectors = [
+      'input[type="file"][accept*="image"]',
+      'input[type="file"][multiple]',
+      'input[type="file"]',
+    ]
+
+    let fileInput = null
+    for (const selector of selectors) {
+      const el = page.locator(selector).first()
+      const count = await el.count()
+      if (count > 0) {
+        fileInput = el
+        console.log(`[bot] found file input with selector: ${selector}`)
+        break
+      }
+    }
+
+    if (!fileInput) {
+      console.warn('[bot] no file input found — skipping photo upload')
+      return
+    }
+
+    // Upload all photos at once (Playwright handles hidden inputs natively)
     await fileInput.setInputFiles(localPhotoPaths)
-    // Wait for upload progress to finish
-    await page.waitForTimeout(2_000)
-  } catch {
-    console.warn('[bot] photo upload input not found — skipping photos')
+    console.log(`[bot] ${localPhotoPaths.length} photo(s) set — waiting for upload`)
+
+    // Wait for upload indicators to appear and then disappear
+    await page.waitForTimeout(3_000)
+
+    // Check for upload progress indicators and wait for them to clear
+    const progressIndicator = page.locator('[class*="upload"][class*="progress"], [class*="uploading"], .image-upload-progress').first()
+    if (await progressIndicator.isVisible({ timeout: 2_000 }).catch(() => false)) {
+      console.log('[bot] waiting for upload progress to finish…')
+      await progressIndicator.waitFor({ state: 'hidden', timeout: 60_000 }).catch(() => {
+        console.warn('[bot] upload progress indicator did not clear — continuing anyway')
+      })
+    }
+
+    console.log('[bot] photo upload complete')
+  } catch (err) {
+    console.warn('[bot] photo upload failed:', err)
   }
 }
 
