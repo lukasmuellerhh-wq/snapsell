@@ -191,3 +191,7 @@ Both bugs addressed. Bug #1 (Medium) fixed — auth check added. Bug #2 (Low) do
 **Services:** PostgreSQL + MinIO + Redis in Docker Compose; Next.js via `npm run dev`
 **No database migrations required** — feature is API-only (`/api/price-suggestion` + `PriceWidget` component on `/items/[id]`)
 **API Key:** `ANTHROPIC_API_KEY` configured in `.env.local`; never exposed to client
+
+**UI Improvements Deployed:** 2026-04-13
+- PriceWidget available during item creation (review step of `/items/new`)
+- Source links shown in suggestion card: 1 for `new` items ("Neupreis ansehen"), up to 2 for second-hand ("Vergleichsanzeige 1/2")

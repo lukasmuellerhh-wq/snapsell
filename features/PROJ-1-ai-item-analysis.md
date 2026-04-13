@@ -209,3 +209,8 @@ Both bugs fixed. No Critical or High bugs remaining. All unit tests and E2E test
 **Services:** PostgreSQL + MinIO + Redis in Docker Compose; Next.js via `npm run dev`
 **No database migrations required** — feature is API-only (`/api/analyze` + `/items/new` page)
 **API Key:** `ANTHROPIC_API_KEY` configured in `.env.local`; never exposed to client
+
+**UI Improvements Deployed:** 2026-04-13
+- Hints (voice + text) on photo capture step passed to `/api/analyze`
+- Re-analyze panel on item detail page with hints support
+- Unified create/manage view (photo capture → hints → review form)
