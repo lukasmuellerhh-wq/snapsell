@@ -132,7 +132,7 @@ async function createListing(page: Page, item: ItemData, localPhotoPaths: string
 
   // Fill remaining fields
   await fillListingDetails(page, item, localPhotoPaths)
-  await screenshot('before-submit')
+  await screenshot('after-fill-before-submit')
 
   return await submitAndCaptureUrl(page, screenshot)
 }
@@ -174,6 +174,8 @@ async function fillListingDetails(page: Page, item: ItemData, localPhotoPaths: s
   // Photos
   if (localPhotoPaths.length > 0) {
     await uploadPhotos(page, localPhotoPaths)
+  } else {
+    console.warn('[bot] no local photos to upload — skipping')
   }
 }
 
@@ -259,41 +261,65 @@ async function setLocation(page: Page, postcode: string): Promise<void> {
 // ─── Photos ───────────────────────────────────────────────────────────────────
 
 async function uploadPhotos(page: Page, localPhotoPaths: string[]): Promise<void> {
-  console.log(`[bot] uploading ${localPhotoPaths.length} photo(s)`)
+  console.log(`[bot] uploading ${localPhotoPaths.length} photo(s): ${localPhotoPaths.join(', ')}`)
+
+  // Strategy 1: intercept the file chooser dialog triggered by clicking the upload zone.
+  // This is the most reliable approach for custom drag-and-drop upload components.
   try {
-    // Kleinanzeigen hides the file input inside a drag-and-drop zone.
-    // We need to find ALL file inputs (there may be multiple hidden ones).
+    const uploadTriggers = [
+      'text=Zieh deine Fotos hier her',
+      '[class*="AddImage"], [class*="addImage"], [class*="add-image"]',
+      '[class*="upload"] button, [class*="Upload"] button',
+      'label[for*="file"], label[for*="image"], label[for*="photo"]',
+    ]
+
+    let triggered = false
+    for (const trigger of uploadTriggers) {
+      const el = page.locator(trigger).first()
+      if (await el.isVisible({ timeout: 2_000 }).catch(() => false)) {
+        console.log(`[bot] clicking upload trigger: ${trigger}`)
+        const [fileChooser] = await Promise.all([
+          page.waitForEvent('filechooser', { timeout: 5_000 }),
+          el.click(),
+        ])
+        await fileChooser.setFiles(localPhotoPaths)
+        console.log('[bot] file chooser: files set successfully')
+        triggered = true
+        break
+      }
+    }
+
+    if (!triggered) {
+      console.warn('[bot] no upload trigger found via file chooser — falling back to direct input')
+      throw new Error('no trigger')
+    }
+  } catch {
+    // Strategy 2: setInputFiles directly on a hidden input (works when the input is in the DOM)
     const allInputs = page.locator('input[type="file"]')
     const count = await allInputs.count()
-    console.log(`[bot] found ${count} file input(s)`)
+    console.log(`[bot] direct input fallback — found ${count} file input(s)`)
 
     if (count === 0) {
       console.warn('[bot] no file input found — skipping photo upload')
       return
     }
 
-    // Use the last file input — Kleinanzeigen's photo input is typically the last one
-    // setInputFiles works on hidden inputs without needing them visible
-    const fileInput = allInputs.last()
-    await fileInput.setInputFiles(localPhotoPaths)
-    console.log(`[bot] ${localPhotoPaths.length} photo(s) set on input — waiting for upload`)
-
-    // Wait for thumbnails to appear (confirms upload started)
-    await page.waitForTimeout(5_000)
-
-    // Wait for any upload-in-progress indicators to clear
-    const uploading = page.locator('[class*="uploading"], [class*="upload-progress"], [aria-label*="upload"]').first()
-    if (await uploading.isVisible({ timeout: 2_000 }).catch(() => false)) {
-      console.log('[bot] waiting for upload to finish…')
-      await uploading.waitFor({ state: 'hidden', timeout: 60_000 }).catch(() => {
-        console.warn('[bot] upload indicator did not clear — continuing anyway')
-      })
+    // Try each input until one accepts the files
+    for (let i = count - 1; i >= 0; i--) {
+      try {
+        const input = allInputs.nth(i)
+        await input.setInputFiles(localPhotoPaths)
+        console.log(`[bot] setInputFiles succeeded on input[${i}]`)
+        break
+      } catch (err) {
+        console.warn(`[bot] setInputFiles failed on input[${i}]:`, err)
+      }
     }
-
-    console.log('[bot] photo upload complete')
-  } catch (err) {
-    console.warn('[bot] photo upload failed:', err)
   }
+
+  // Wait for thumbnails/upload indicators
+  await page.waitForTimeout(4_000)
+  console.log('[bot] photo upload step complete')
 }
 
 // ─── Submit ───────────────────────────────────────────────────────────────────
