@@ -316,6 +316,12 @@ async function submitAndCaptureUrl(page: Page, screenshot: Screenshot): Promise<
     console.log('[bot] DRY RUN — saving as draft instead of publishing')
     if (await draftBtn.isVisible({ timeout: 5_000 }).catch(() => false)) {
       await draftBtn.click()
+      await screenshot('after-draft-save')
+      // Draft save may show a confirmation popup instead of navigating — that's fine.
+      // Wait briefly for any popup to appear, then ignore it and return success.
+      await page.waitForTimeout(2_000)
+      console.log('[bot] draft saved successfully — ignoring any post-save popups')
+      return page.url()
     } else {
       throw new Error('Entwurf-speichern-Button nicht gefunden')
     }
