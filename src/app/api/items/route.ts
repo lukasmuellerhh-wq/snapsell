@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/postgres'
 import { getPhotoUrl, photoKey } from '@/lib/storage'
-import type { Item, ItemCondition, ItemStatus } from '@/lib/types'
+import type { Item, ItemCondition, ItemStatus, PriceType, ShippingOption } from '@/lib/types'
 
 // ─── DB row → Item ────────────────────────────────────────────────────────────
 
@@ -16,6 +16,8 @@ function mapRow(row: Record<string, unknown>): Item {
     condition: row.condition as ItemCondition,
     tags: row.tags as string[],
     price: row.price !== null ? Number(row.price) : null,
+    priceType: (row.price_type as PriceType) ?? 'VB',
+    shipping: (row.shipping as ShippingOption) ?? 'shipping',
     currency: row.currency as string,
     status: row.status as ItemStatus,
     photoKeys: row.photo_keys as string[],

@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/postgres'
 import { getPhotoUrl, deletePhoto, photoKey } from '@/lib/storage'
-import type { Item, ItemCondition, ItemStatus } from '@/lib/types'
+import type { Item, ItemCondition, ItemStatus, PriceType, ShippingOption } from '@/lib/types'
 
 function mapRow(row: Record<string, unknown>): Item {
   return {
@@ -14,6 +14,8 @@ function mapRow(row: Record<string, unknown>): Item {
     condition: row.condition as ItemCondition,
     tags: row.tags as string[],
     price: row.price !== null ? Number(row.price) : null,
+    priceType: (row.price_type as PriceType) ?? 'VB',
+    shipping: (row.shipping as ShippingOption) ?? 'shipping',
     currency: row.currency as string,
     status: row.status as ItemStatus,
     photoKeys: row.photo_keys as string[],
@@ -57,6 +59,8 @@ const updateSchema = z.object({
   condition: z.enum(['new', 'like-new', 'good', 'fair', 'poor']).optional(),
   tags: z.array(z.string()).optional(),
   price: z.number().nullable().optional(),
+  priceType: z.enum(['VB', 'Festpreis', 'Zu verschenken']).optional(),
+  shipping: z.enum(['shipping', 'pickup', 'both']).optional(),
   currency: z.string().optional(),
   status: z.enum(['draft', 'published', 'sold']).optional(),
   photoKeys: z.array(z.string()).optional(),
@@ -87,6 +91,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
       condition    = COALESCE(${data.condition ?? null}::text, condition),
       tags         = COALESCE(${data.tags ?? null}, tags),
       price        = CASE WHEN ${data.price !== undefined} THEN ${data.price ?? null} ELSE price END,
+      price_type   = COALESCE(${data.priceType ?? null}, price_type),
+      shipping     = COALESCE(${data.shipping ?? null}, shipping),
       currency     = COALESCE(${data.currency ?? null}, currency),
       status       = COALESCE(${data.status ?? null}::text, status),
       photo_keys   = COALESCE(${data.photoKeys ?? null}, photo_keys),

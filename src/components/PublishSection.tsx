@@ -126,6 +126,8 @@ export function PublishSection({ item, onItemUpdate }: PublishSectionProps) {
             title: item.title,
             description: item.description,
             price: item.price,
+            priceType: item.priceType,
+            shipping: item.shipping,
             category: item.category,
             condition: item.condition,
             photoKeys: item.photoKeys,  // server reconstructs full S3 key using userId + itemId

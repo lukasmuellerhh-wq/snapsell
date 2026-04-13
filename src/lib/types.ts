@@ -1,5 +1,7 @@
 export type ItemCondition = 'new' | 'like-new' | 'good' | 'fair' | 'poor'
 export type ItemStatus = 'draft' | 'published' | 'sold'
+export type PriceType = 'VB' | 'Festpreis' | 'Zu verschenken'
+export type ShippingOption = 'shipping' | 'pickup' | 'both'
 
 export interface Item {
   id: string
@@ -9,6 +11,8 @@ export interface Item {
   condition: ItemCondition
   tags: string[]
   price: number | null
+  priceType: PriceType
+  shipping: ShippingOption
   currency: string
   status: ItemStatus
   photoKeys: string[]     // array of photoId UUIDs (MinIO key = userId/itemId/photoId.jpg)

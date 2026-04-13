@@ -20,8 +20,9 @@ vi.mock('@/lib/storage', () => ({
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/postgres'
 
-const mockAuth = vi.mocked(auth)
-const mockDb = vi.mocked(db)
+const mockAuth = auth as ReturnType<typeof vi.fn>
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const mockDb = db as any
 
 const FAKE_SESSION = { user: { id: 'user-1', email: 'test@test.com' } }
 
@@ -33,6 +34,8 @@ const FAKE_ROW = {
   condition: 'good',
   tags: ['tag1'],
   price: '12.50',
+  price_type: 'VB',
+  shipping: 'shipping',
   currency: 'EUR',
   status: 'draft',
   photo_keys: [],
@@ -44,7 +47,7 @@ const FAKE_ROW = {
 beforeEach(() => {
   vi.clearAllMocks()
   // Make mockDb callable as a tagged template
-  mockDb.mockImplementation((() => Promise.resolve([])) as unknown as typeof db)
+  mockDb.mockImplementation((() => Promise.resolve([])) as any)
 })
 
 // ─── GET /api/items ───────────────────────────────────────────────────────────
@@ -58,7 +61,7 @@ describe('GET /api/items', () => {
 
   it('returns empty list when user has no items', async () => {
     mockAuth.mockResolvedValue(FAKE_SESSION)
-    mockDb.mockImplementation((() => Promise.resolve([])) as unknown as typeof db)
+    mockDb.mockImplementation((() => Promise.resolve([])) as any)
     const res = await GET()
     expect(res.status).toBe(200)
     const body = await res.json()
@@ -67,7 +70,7 @@ describe('GET /api/items', () => {
 
   it('returns items with coverUrl for authenticated user', async () => {
     mockAuth.mockResolvedValue(FAKE_SESSION)
-    mockDb.mockImplementation((() => Promise.resolve([FAKE_ROW])) as unknown as typeof db)
+    mockDb.mockImplementation((() => Promise.resolve([FAKE_ROW])) as any)
     const res = await GET()
     expect(res.status).toBe(200)
     const body = await res.json()
@@ -93,7 +96,7 @@ describe('POST /api/items', () => {
 
   it('creates an item and returns 201', async () => {
     mockAuth.mockResolvedValue(FAKE_SESSION)
-    mockDb.mockImplementation((() => Promise.resolve([FAKE_ROW])) as unknown as typeof db)
+    mockDb.mockImplementation((() => Promise.resolve([FAKE_ROW])) as any)
     const req = new NextRequest('http://localhost/api/items', {
       method: 'POST',
       body: JSON.stringify({ title: 'Test Item', description: 'desc' }),

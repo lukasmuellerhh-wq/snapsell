@@ -15,7 +15,7 @@ vi.mock('@/lib/storage', () => ({
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/postgres'
 
-const mockAuth = vi.mocked(auth)
+const mockAuth = auth as ReturnType<typeof vi.fn>
 const mockDb = vi.mocked(db)
 
 const FAKE_SESSION = { user: { id: 'user-1', email: 'test@test.com' } }
@@ -30,6 +30,8 @@ const FAKE_ROW = {
   condition: 'good',
   tags: [],
   price: null,
+  price_type: 'VB',
+  shipping: 'shipping',
   currency: 'EUR',
   status: 'draft',
   photo_keys: [],
@@ -40,7 +42,7 @@ const FAKE_ROW = {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mockDb.mockImplementation((() => Promise.resolve([])) as unknown as typeof db)
+  mockDb.mockImplementation((() => Promise.resolve([])) as any)
 })
 
 // ─── GET /api/items/[id] ──────────────────────────────────────────────────────
@@ -55,7 +57,7 @@ describe('GET /api/items/[id]', () => {
 
   it('returns 404 when item does not exist', async () => {
     mockAuth.mockResolvedValue(FAKE_SESSION)
-    mockDb.mockImplementation((() => Promise.resolve([])) as unknown as typeof db)
+    mockDb.mockImplementation((() => Promise.resolve([])) as any)
     const req = new NextRequest(`http://localhost/api/items/${FAKE_ID}`)
     const res = await GET(req, PARAMS)
     expect(res.status).toBe(404)
@@ -63,7 +65,7 @@ describe('GET /api/items/[id]', () => {
 
   it('returns item with photoUrls for authenticated owner', async () => {
     mockAuth.mockResolvedValue(FAKE_SESSION)
-    mockDb.mockImplementation((() => Promise.resolve([FAKE_ROW])) as unknown as typeof db)
+    mockDb.mockImplementation((() => Promise.resolve([FAKE_ROW])) as any)
     const req = new NextRequest(`http://localhost/api/items/${FAKE_ID}`)
     const res = await GET(req, PARAMS)
     expect(res.status).toBe(200)
@@ -89,7 +91,7 @@ describe('PUT /api/items/[id]', () => {
 
   it('returns 404 when item is not owned by user', async () => {
     mockAuth.mockResolvedValue(FAKE_SESSION)
-    mockDb.mockImplementation((() => Promise.resolve([])) as unknown as typeof db)
+    mockDb.mockImplementation((() => Promise.resolve([])) as any)
     const req = new NextRequest(`http://localhost/api/items/${FAKE_ID}`, {
       method: 'PUT',
       body: JSON.stringify({ title: 'New' }),
@@ -107,7 +109,7 @@ describe('PUT /api/items/[id]', () => {
       callCount++
       // First call: ownership check; second: UPDATE RETURNING
       return Promise.resolve(callCount === 1 ? [FAKE_ROW] : [updatedRow])
-    }) as unknown as typeof db)
+    }) as any)
     const req = new NextRequest(`http://localhost/api/items/${FAKE_ID}`, {
       method: 'PUT',
       body: JSON.stringify({ title: 'Updated' }),
@@ -132,7 +134,7 @@ describe('DELETE /api/items/[id]', () => {
 
   it('returns 404 when item is not owned by user', async () => {
     mockAuth.mockResolvedValue(FAKE_SESSION)
-    mockDb.mockImplementation((() => Promise.resolve([])) as unknown as typeof db)
+    mockDb.mockImplementation((() => Promise.resolve([])) as any)
     const req = new NextRequest(`http://localhost/api/items/${FAKE_ID}`, { method: 'DELETE' })
     const res = await DELETE(req, PARAMS)
     expect(res.status).toBe(404)
@@ -140,7 +142,7 @@ describe('DELETE /api/items/[id]', () => {
 
   it('deletes item and returns 204 for owner', async () => {
     mockAuth.mockResolvedValue(FAKE_SESSION)
-    mockDb.mockImplementation((() => Promise.resolve([FAKE_ROW])) as unknown as typeof db)
+    mockDb.mockImplementation((() => Promise.resolve([FAKE_ROW])) as any)
     const req = new NextRequest(`http://localhost/api/items/${FAKE_ID}`, { method: 'DELETE' })
     const res = await DELETE(req, PARAMS)
     expect(res.status).toBe(204)

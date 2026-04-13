@@ -1,7 +1,9 @@
 'use client'
 
-import { useState, useEffect, use } from 'react'
+import { useState, useEffect, useRef, use } from 'react'
 import { useRouter } from 'next/navigation'
+import imageCompression from 'browser-image-compression'
+import { normalizeImage } from '@/lib/imageUtils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -31,11 +33,37 @@ import { CATEGORIES, CONDITIONS, type Item, type ItemCondition } from '@/lib/typ
 import { PhotoGallery } from '@/components/PhotoGallery'
 import { PriceWidget } from '@/components/PriceWidget'
 import { PublishSection } from '@/components/PublishSection'
-import { ChevronLeft, Trash2, X, Loader2 } from 'lucide-react'
+import { ChevronLeft, Trash2, X, Loader2, Sparkles, ImagePlus, Mic, MicOff } from 'lucide-react'
+
+interface AnalysisResult {
+  title: string
+  description: string
+  category: string
+  condition: ItemCondition
+  tags: string[]
+}
+
+// Minimal typing for the browser SpeechRecognition API
+interface SpeechRecognitionEvent {
+  results: { [key: number]: { [key: number]: { transcript: string } } }
+}
+interface SpeechRecognitionInstance extends EventTarget {
+  lang: string
+  interimResults: boolean
+  continuous: boolean
+  start(): void
+  stop(): void
+  onresult: ((e: SpeechRecognitionEvent) => void) | null
+  onend: (() => void) | null
+  onerror: (() => void) | null
+}
+declare const SpeechRecognition: new () => SpeechRecognitionInstance
+declare const webkitSpeechRecognition: new () => SpeechRecognitionInstance
 
 export default function ItemDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
   const router = useRouter()
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [item, setItem] = useState<Item | null>(null)
   const [loading, setLoading] = useState(true)
@@ -48,8 +76,26 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
   const [tags, setTags] = useState<string[]>([])
   const [tagInput, setTagInput] = useState('')
   const [price, setPrice] = useState<number | null>(null)
+  const [priceType, setPriceType] = useState<'VB' | 'Festpreis' | 'Zu verschenken'>('VB')
+  const [shipping, setShipping] = useState<'shipping' | 'pickup' | 'both'>('shipping')
   const [photoKeys, setPhotoKeys] = useState<string[]>([])
   const [photoUrls, setPhotoUrls] = useState<string[]>([])
+
+  // Re-analyze panel state
+  const [analyzeOpen, setAnalyzeOpen] = useState(false)
+  const [analyzeFiles, setAnalyzeFiles] = useState<File[]>([])
+  const [analyzePreviewUrls, setAnalyzePreviewUrls] = useState<string[]>([])
+  const [analyzeHints, setAnalyzeHints] = useState('')
+  const [analyzing, setAnalyzing] = useState(false)
+  const [hasSpeechSupport, setHasSpeechSupport] = useState(false)
+  const [isRecording, setIsRecording] = useState(false)
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null)
+
+  useEffect(() => {
+    const supported = typeof window !== 'undefined' &&
+      ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)
+    setHasSpeechSupport(supported)
+  }, [])
 
   useEffect(() => {
     fetch(`/api/items/${id}`)
@@ -66,6 +112,8 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
         setCondition(data.condition)
         setTags(data.tags)
         setPrice(data.price)
+        setPriceType(data.priceType ?? 'VB')
+        setShipping(data.shipping ?? 'shipping')
         setPhotoKeys(data.photoKeys)
         setPhotoUrls(data.photoUrls ?? [])
         setLoading(false)
@@ -80,7 +128,7 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
       const res = await fetch(`/api/items/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: title.trim(), description, category, condition, tags, price }),
+        body: JSON.stringify({ title: title.trim(), description, category, condition, tags, price, priceType, shipping }),
       })
       if (!res.ok) throw new Error()
       const updated: Item = await res.json()
@@ -109,6 +157,90 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
     const t = tagInput.trim()
     if (t && !tags.includes(t) && tags.length < 8) setTags((p) => [...p, t])
     setTagInput('')
+  }
+
+  // ── Re-analyze helpers ─────────────────────────────────────────────────────
+
+  const addAnalyzeFiles = (files: FileList | null) => {
+    if (!files) return
+    const remaining = 3 - analyzeFiles.length
+    const newFiles = Array.from(files).slice(0, remaining)
+    if (newFiles.length === 0) { toast.warning('Maximal 3 Fotos'); return }
+    setAnalyzeFiles((p) => [...p, ...newFiles])
+    setAnalyzePreviewUrls((p) => [...p, ...newFiles.map((f) => URL.createObjectURL(f))])
+  }
+
+  const removeAnalyzeFile = (i: number) => {
+    URL.revokeObjectURL(analyzePreviewUrls[i])
+    setAnalyzeFiles((p) => p.filter((_, j) => j !== i))
+    setAnalyzePreviewUrls((p) => p.filter((_, j) => j !== i))
+  }
+
+  const toggleRecording = () => {
+    if (isRecording) { recognitionRef.current?.stop(); setIsRecording(false); return }
+    const SR = (typeof SpeechRecognition !== 'undefined' ? SpeechRecognition : webkitSpeechRecognition)
+    const rec = new SR()
+    rec.lang = 'de-DE'; rec.interimResults = false; rec.continuous = false
+    rec.onresult = (e: SpeechRecognitionEvent) =>
+      setAnalyzeHints((p) => p ? `${p} ${e.results[0][0].transcript}` : e.results[0][0].transcript)
+    rec.onend = () => setIsRecording(false)
+    rec.onerror = () => { setIsRecording(false); toast.error('Spracheingabe fehlgeschlagen') }
+    recognitionRef.current = rec
+    rec.start(); setIsRecording(true)
+  }
+
+  const runReAnalysis = async () => {
+    if (analyzeFiles.length === 0) { toast.error('Bitte mindestens ein Foto auswählen'); return }
+    setAnalyzing(true)
+    try {
+      const formData = new FormData()
+      for (const file of analyzeFiles) {
+        const normalized = await normalizeImage(file)
+        const compressed = await imageCompression(normalized, {
+          maxSizeMB: 0.5, maxWidthOrHeight: 1024, useWebWorker: true,
+          fileType: 'image/jpeg', initialQuality: 0.8,
+        })
+        formData.append('images', compressed, 'image.jpg')
+      }
+      if (analyzeHints.trim()) formData.append('hints', analyzeHints.trim())
+
+      const res = await fetch('/api/analyze', { method: 'POST', body: formData })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const data: AnalysisResult = await res.json()
+
+      setTitle(data.title || title)
+      setDescription(data.description || description)
+      setCategory(data.category || category)
+      setCondition(data.condition || condition)
+      setTags(data.tags?.length ? data.tags : tags)
+
+      // Upload the re-analysis photos as additional listing photos
+      for (const file of analyzeFiles) {
+        const normalized = await normalizeImage(file)
+        const compressed = await imageCompression(normalized, {
+          maxSizeMB: 5, maxWidthOrHeight: 1920, useWebWorker: true,
+          fileType: 'image/jpeg', initialQuality: 0.85,
+        })
+        const fd = new FormData()
+        fd.append('file', compressed, 'photo.jpg')
+        const photoRes = await fetch(`/api/items/${id}/photos`, { method: 'POST', body: fd })
+        if (photoRes.ok) {
+          const { key, url } = await photoRes.json()
+          setPhotoKeys((p) => [...p, key])
+          setPhotoUrls((p) => [...p, url])
+        }
+      }
+
+      toast.success('Felder wurden von der KI aktualisiert')
+      setAnalyzeOpen(false)
+      setAnalyzeFiles([])
+      setAnalyzePreviewUrls([])
+      setAnalyzeHints('')
+    } catch {
+      toast.error('KI-Analyse fehlgeschlagen')
+    } finally {
+      setAnalyzing(false)
+    }
   }
 
   if (loading) {
@@ -164,6 +296,92 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
           onPhotoKeysChange={handlePhotoKeysChange}
         />
 
+        {/* Re-analyze with new photos */}
+        <div className="rounded-xl border border-border">
+          <button
+            className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-left"
+            onClick={() => setAnalyzeOpen((o) => !o)}
+          >
+            <span className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-primary" />
+              KI-Analyse erneut ausführen
+            </span>
+            <span className="text-muted-foreground text-xs">{analyzeOpen ? '▲' : '▼'}</span>
+          </button>
+
+          {analyzeOpen && (
+            <div className="px-4 pb-4 space-y-4 border-t border-border pt-4">
+              {/* Photo picker */}
+              <div className="grid grid-cols-4 gap-2">
+                {analyzePreviewUrls.map((url, i) => (
+                  <div key={i} className="relative aspect-square rounded-lg overflow-hidden bg-muted">
+                    <img src={url} alt="" className="w-full h-full object-cover" />
+                    <button
+                      onClick={() => removeAnalyzeFile(i)}
+                      className="absolute top-0.5 right-0.5 bg-black/60 rounded-full p-0.5 text-white"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+                {analyzeFiles.length < 3 && (
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    className="aspect-square rounded-lg border-2 border-dashed border-border flex flex-col items-center justify-center gap-1 text-muted-foreground hover:border-primary hover:text-primary transition-colors"
+                  >
+                    <ImagePlus className="w-5 h-5" />
+                    <span className="text-xs">Foto</span>
+                  </button>
+                )}
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+                multiple
+                capture="environment"
+                className="hidden"
+                onChange={(e) => addAnalyzeFiles(e.target.files)}
+              />
+
+              {/* Hints */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs text-muted-foreground">Hinweise für die KI (optional)</Label>
+                  {hasSpeechSupport && (
+                    <Button
+                      variant={isRecording ? 'destructive' : 'ghost'}
+                      size="icon"
+                      className="h-6 w-6"
+                      onClick={toggleRecording}
+                    >
+                      {isRecording ? <MicOff className="w-3 h-3" /> : <Mic className="w-3 h-3" />}
+                    </Button>
+                  )}
+                </div>
+                <Textarea
+                  value={analyzeHints}
+                  onChange={(e) => setAnalyzeHints(e.target.value)}
+                  placeholder={isRecording ? '🎙 Sprich jetzt…' : 'z.B. „Kratzer oben links, Ladekabel dabei"'}
+                  rows={2}
+                  className="resize-none text-sm"
+                />
+              </div>
+
+              <Button
+                onClick={runReAnalysis}
+                disabled={analyzing || analyzeFiles.length === 0}
+                size="sm"
+                className="w-full"
+              >
+                {analyzing
+                  ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Analysiert…</>
+                  : <><Sparkles className="w-4 h-4 mr-2" />Felder aktualisieren</>}
+              </Button>
+            </div>
+          )}
+        </div>
+
         <Separator />
 
         {/* Item details */}
@@ -195,26 +413,18 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
             <div>
               <Label>Kategorie</Label>
               <Select value={category} onValueChange={setCategory}>
-                <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="Wählen…" />
-                </SelectTrigger>
+                <SelectTrigger className="mt-1"><SelectValue placeholder="Wählen…" /></SelectTrigger>
                 <SelectContent>
-                  {CATEGORIES.map((c) => (
-                    <SelectItem key={c} value={c}>{c}</SelectItem>
-                  ))}
+                  {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div>
               <Label>Zustand</Label>
               <Select value={condition} onValueChange={(v) => setCondition(v as ItemCondition)}>
-                <SelectTrigger className="mt-1">
-                  <SelectValue />
-                </SelectTrigger>
+                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {CONDITIONS.map((c) => (
-                    <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
-                  ))}
+                  {CONDITIONS.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -254,12 +464,58 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
           onPriceChange={setPrice}
         />
 
+        {/* Price type */}
+        <div className="space-y-1.5">
+          <p className="text-xs text-muted-foreground">Preisart</p>
+          <div className="flex gap-2">
+            {(['VB', 'Festpreis', 'Zu verschenken'] as const).map((pt) => (
+              <button
+                key={pt}
+                type="button"
+                onClick={() => setPriceType(pt)}
+                className={`flex-1 py-2 rounded-lg text-sm font-medium border transition-colors ${
+                  priceType === pt
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-background text-muted-foreground border-border hover:border-foreground'
+                }`}
+              >
+                {pt}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Shipping */}
+        <div className="space-y-1.5">
+          <p className="text-xs text-muted-foreground">Versand</p>
+          <div className="flex gap-2">
+            {([
+              { value: 'shipping', label: 'Versand' },
+              { value: 'both', label: 'Beides' },
+              { value: 'pickup', label: 'Abholung' },
+            ] as const).map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setShipping(value)}
+                className={`flex-1 py-2 rounded-lg text-sm font-medium border transition-colors ${
+                  shipping === value
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-background text-muted-foreground border-border hover:border-foreground'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <Separator />
 
         {/* Publish */}
         {item && (
           <PublishSection
-            item={{ ...item, title, description, category, condition, tags, price, photoKeys }}
+            item={{ ...item, title, description, category, condition, tags, price, priceType, photoKeys }}
             onItemUpdate={(updates) => setItem((prev) => prev ? { ...prev, ...updates } : prev)}
           />
         )}
