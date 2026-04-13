@@ -12,12 +12,12 @@ SnapSell is an AI-powered second-hand selling app for casual sellers who have it
 
 | Priority | Feature | Status |
 |----------|---------|--------|
-| P0 (MVP) | User Authentication & Cloud Backend (containerised) | Planned |
-| P0 (MVP) | AI Item Analysis from Photos | In Progress |
-| P0 (MVP) | Item Inventory (cloud CRUD) | In Progress |
-| P0 (MVP) | Listing Photo Management (cloud storage) | In Progress |
-| P0 (MVP) | AI Price Suggestion (live web search) | In Progress |
-| P0 (MVP) | Kleinanzeigen.de Publishing | In Progress |
+| P0 (MVP) | User Authentication & Cloud Backend (containerised) | Deployed |
+| P0 (MVP) | AI Item Analysis from Photos | Deployed |
+| P0 (MVP) | Item Inventory (cloud CRUD) | Deployed |
+| P0 (MVP) | Listing Photo Management (cloud storage) | Deployed |
+| P0 (MVP) | AI Price Suggestion (live web search) | Deployed |
+| P0 (MVP) | Kleinanzeigen.de Publishing | In Review |
 | P1 | Item Status Tracking (Draft/Published/Sold) | Planned |
 | P1 | eBay Integration | Planned |
 | P1 | Vinted Integration | Planned |
