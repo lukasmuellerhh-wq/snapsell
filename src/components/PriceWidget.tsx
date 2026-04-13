@@ -4,8 +4,14 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Sparkles, Loader2, TrendingUp, X } from 'lucide-react'
+import { Sparkles, Loader2, TrendingUp, X, ExternalLink } from 'lucide-react'
 import { toast } from 'sonner'
+
+interface PriceSource {
+  title: string
+  url: string
+  price: number
+}
 
 interface PriceSuggestion {
   suggestedPrice: number | null
@@ -13,6 +19,7 @@ interface PriceSuggestion {
   max: number | null
   sourceCount: number
   rationale: string
+  sources?: PriceSource[]
 }
 
 interface PriceWidgetProps {
@@ -119,6 +126,23 @@ export function PriceWidget({ title, category, condition, price, onPriceChange }
 
               {suggestion.rationale && (
                 <p className="text-xs text-muted-foreground leading-relaxed">{suggestion.rationale}</p>
+              )}
+
+              {suggestion.sources && suggestion.sources.length > 0 && (
+                <div className="space-y-1.5">
+                  {(condition === 'new' ? suggestion.sources.slice(0, 1) : suggestion.sources.slice(0, 2)).map((src, i) => (
+                    <a
+                      key={i}
+                      href={src.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-2 text-xs text-primary hover:underline truncate"
+                    >
+                      <ExternalLink className="w-3 h-3 shrink-0" />
+                      <span className="truncate">{condition === 'new' ? 'Neupreis ansehen' : `Vergleichsanzeige ${i + 1}`}: {src.title} – €{src.price.toFixed(2)}</span>
+                    </a>
+                  ))}
+                </div>
               )}
             </>
           )}

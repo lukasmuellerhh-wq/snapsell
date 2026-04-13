@@ -166,7 +166,17 @@ User taps "Accept" → PriceInput.value = suggestedPrice → saved to Dexie item
 
 ### Test Files
 - Unit tests: `src/app/api/price-suggestion/price-suggestion.test.ts` (13 tests — 12 pass, 1 fails documenting Bug #1)
-- E2E tests: `tests/PROJ-4-price-suggestion.spec.ts` (11 tests × 2 browsers = 22 runs — all pass)
+- E2E tests: `tests/PROJ-4-price-suggestion.spec.ts` (14 tests × 2 browsers = 28 runs — all pass)
+
+### UI Improvements QA (2026-04-13)
+
+| Improvement | Result | Notes |
+|---|---|---|
+| Source links shown for second-hand items (up to 2) | ✅ PASS | "Vergleichsanzeige 1" and "Vergleichsanzeige 2" links rendered |
+| Only 1 source link shown for new items | ✅ PASS | "Neupreis ansehen" link shown; second link suppressed |
+| Source links are external anchor tags | ✅ PASS | `target="_blank" rel="noopener noreferrer"` applied |
+| Price widget available during item creation | ✅ PASS | PriceWidget present at review step of /items/new |
+| Price set at creation is persisted | ✅ PASS | Value appears on item detail page after save |
 
 ---
 

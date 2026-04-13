@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useCallback } from 'react'
+import { useState, useRef, useCallback, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import imageCompression from 'browser-image-compression'
 import { normalizeImage } from '@/lib/imageUtils'
@@ -19,7 +19,8 @@ import {
 import { Progress } from '@/components/ui/progress'
 import { toast } from 'sonner'
 import { CATEGORIES, CONDITIONS, type ItemCondition } from '@/lib/types'
-import { Camera, ImagePlus, X, Sparkles, ChevronLeft, Loader2, AlertCircle } from 'lucide-react'
+import { PriceWidget } from '@/components/PriceWidget'
+import { Camera, ImagePlus, X, Sparkles, ChevronLeft, Loader2, AlertCircle, Mic, MicOff } from 'lucide-react'
 
 type Step = 'capture' | 'analyzing' | 'review'
 
@@ -31,6 +32,23 @@ interface AnalysisResult {
   tags: string[]
 }
 
+// Minimal typing for the browser SpeechRecognition API
+interface SpeechRecognitionEvent {
+  results: { [key: number]: { [key: number]: { transcript: string } } }
+}
+interface SpeechRecognitionInstance extends EventTarget {
+  lang: string
+  interimResults: boolean
+  continuous: boolean
+  start(): void
+  stop(): void
+  onresult: ((e: SpeechRecognitionEvent) => void) | null
+  onend: (() => void) | null
+  onerror: (() => void) | null
+}
+declare const SpeechRecognition: new () => SpeechRecognitionInstance
+declare const webkitSpeechRecognition: new () => SpeechRecognitionInstance
+
 export default function NewItemPage() {
   const router = useRouter()
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -41,28 +59,61 @@ export default function NewItemPage() {
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null)
   const [analysisFailed, setAnalysisFailed] = useState(false)
 
+  // Hints state (capture step)
+  const [hints, setHints] = useState('')
+  const [isRecording, setIsRecording] = useState(false)
+  const [hasSpeechSupport, setHasSpeechSupport] = useState(false)
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null)
+
+  // Review form state
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState('')
   const [condition, setCondition] = useState<ItemCondition>('good')
   const [tags, setTags] = useState<string[]>([])
   const [tagInput, setTagInput] = useState('')
+  const [price, setPrice] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
+
+  // Check for SpeechRecognition support once on mount
+  useEffect(() => {
+    const supported = typeof window !== 'undefined' &&
+      ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)
+    setHasSpeechSupport(supported)
+  }, [])
+
+  const toggleRecording = () => {
+    if (isRecording) {
+      recognitionRef.current?.stop()
+      setIsRecording(false)
+      return
+    }
+
+    const SR = (typeof SpeechRecognition !== 'undefined' ? SpeechRecognition : webkitSpeechRecognition)
+    const recognition = new SR()
+    recognition.lang = 'de-DE'
+    recognition.interimResults = false
+    recognition.continuous = false
+
+    recognition.onresult = (e: SpeechRecognitionEvent) => {
+      const transcript = e.results[0][0].transcript
+      setHints((prev) => prev ? `${prev} ${transcript}` : transcript)
+    }
+    recognition.onend = () => setIsRecording(false)
+    recognition.onerror = () => { setIsRecording(false); toast.error('Spracheingabe fehlgeschlagen') }
+
+    recognitionRef.current = recognition
+    recognition.start()
+    setIsRecording(true)
+  }
 
   const addFiles = useCallback((files: FileList | null) => {
     if (!files) return
-    const current = analysisFiles.length
-    const remaining = 3 - current
+    const remaining = 3 - analysisFiles.length
     const newFiles = Array.from(files).slice(0, remaining)
-    if (newFiles.length === 0) {
-      toast.warning('Maximal 3 Fotos für die KI-Analyse erlaubt')
-      return
-    }
+    if (newFiles.length === 0) { toast.warning('Maximal 3 Fotos für die KI-Analyse erlaubt'); return }
     setAnalysisFiles((prev) => [...prev, ...newFiles])
-    setPreviewUrls((prev) => [
-      ...prev,
-      ...newFiles.map((f) => URL.createObjectURL(f)),
-    ])
+    setPreviewUrls((prev) => [...prev, ...newFiles.map((f) => URL.createObjectURL(f))])
   }, [analysisFiles.length])
 
   const removeFile = (index: number) => {
@@ -72,10 +123,7 @@ export default function NewItemPage() {
   }
 
   const runAnalysis = async () => {
-    if (analysisFiles.length === 0) {
-      toast.error('Bitte mindestens ein Foto hinzufügen')
-      return
-    }
+    if (analysisFiles.length === 0) { toast.error('Bitte mindestens ein Foto hinzufügen'); return }
     setStep('analyzing')
     setAnalysisFailed(false)
 
@@ -84,14 +132,12 @@ export default function NewItemPage() {
       for (const file of analysisFiles) {
         const normalized = await normalizeImage(file)
         const compressed = await imageCompression(normalized, {
-          maxSizeMB: 0.5,
-          maxWidthOrHeight: 1024,
-          useWebWorker: true,
-          fileType: 'image/jpeg',
-          initialQuality: 0.8,
+          maxSizeMB: 0.5, maxWidthOrHeight: 1024, useWebWorker: true,
+          fileType: 'image/jpeg', initialQuality: 0.8,
         })
         formData.append('images', compressed, 'image.jpg')
       }
+      if (hints.trim()) formData.append('hints', hints.trim())
 
       const res = await fetch('/api/analyze', { method: 'POST', body: formData })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -113,52 +159,34 @@ export default function NewItemPage() {
 
   const addTag = () => {
     const t = tagInput.trim()
-    if (t && !tags.includes(t) && tags.length < 8) {
-      setTags((prev) => [...prev, t])
-    }
+    if (t && !tags.includes(t) && tags.length < 8) setTags((prev) => [...prev, t])
     setTagInput('')
   }
 
-  const removeTag = (tag: string) => setTags((prev) => prev.filter((t) => t !== tag))
-
   const saveItem = async () => {
-    if (!title.trim()) {
-      toast.error('Bitte einen Titel eingeben')
-      return
-    }
+    if (!title.trim()) { toast.error('Bitte einen Titel eingeben'); return }
     setSaving(true)
     try {
-      // 1. Create item
       const createRes = await fetch('/api/items', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: title.trim(),
-          description,
-          category,
-          condition,
-          tags,
-          price: null,
-          currency: 'EUR',
-          status: 'draft',
+          title: title.trim(), description, category, condition, tags,
+          price, currency: 'EUR', status: 'draft',
         }),
       })
       if (!createRes.ok) throw new Error(`Create failed: ${createRes.status}`)
       const item = await createRes.json()
 
-      // 2. Upload analysis photos as listing photos
       for (const file of analysisFiles) {
         const normalized = await normalizeImage(file)
         const compressed = await imageCompression(normalized, {
-          maxSizeMB: 5,
-          maxWidthOrHeight: 1920,
-          useWebWorker: true,
-          fileType: 'image/jpeg',
-          initialQuality: 0.85,
+          maxSizeMB: 5, maxWidthOrHeight: 1920, useWebWorker: true,
+          fileType: 'image/jpeg', initialQuality: 0.85,
         })
-        const formData = new FormData()
-        formData.append('file', compressed, 'photo.jpg')
-        await fetch(`/api/items/${item.id}/photos`, { method: 'POST', body: formData })
+        const fd = new FormData()
+        fd.append('file', compressed, 'photo.jpg')
+        await fetch(`/api/items/${item.id}/photos`, { method: 'POST', body: fd })
       }
 
       toast.success('Artikel gespeichert!')
@@ -170,10 +198,6 @@ export default function NewItemPage() {
     }
   }
 
-  const skipAnalysis = () => {
-    setStep('review')
-  }
-
   return (
     <div className="min-h-screen flex flex-col">
       {/* Header */}
@@ -183,9 +207,9 @@ export default function NewItemPage() {
             <ChevronLeft className="w-5 h-5" />
           </Button>
           <h1 className="text-base font-semibold">
-            {step === 'capture' && 'Fotos für KI-Analyse'}
+            {step === 'capture' && 'Fotos & Hinweise'}
             {step === 'analyzing' && 'Wird analysiert…'}
-            {step === 'review' && 'Artikel prüfen'}
+            {step === 'review' && 'Artikel prüfen & speichern'}
           </h1>
         </div>
         <div className="max-w-2xl mx-auto px-4 pb-2">
@@ -195,51 +219,91 @@ export default function NewItemPage() {
 
       <main className="flex-1 max-w-2xl mx-auto w-full px-4 py-6 pb-28">
 
-        {/* ── Step 1: Photo capture ── */}
+        {/* ── Step 1: Photo capture + hints ── */}
         {step === 'capture' && (
-          <div className="space-y-5">
-            <div>
-              <h2 className="text-lg font-semibold mb-1">Fotos für die KI</h2>
-              <p className="text-sm text-muted-foreground">
-                1–3 klare Fotos auswählen. Die KI erkennt den Artikel automatisch.
-              </p>
+          <div className="space-y-6">
+            {/* Photos */}
+            <div className="space-y-3">
+              <div>
+                <h2 className="text-base font-semibold mb-0.5">Fotos</h2>
+                <p className="text-sm text-muted-foreground">
+                  1–3 klare Fotos auswählen. Die KI erkennt den Artikel automatisch.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                {previewUrls.map((url, i) => (
+                  <div key={i} className="relative aspect-square rounded-xl overflow-hidden bg-muted">
+                    <img src={url} alt={`Foto ${i + 1}`} className="w-full h-full object-cover" />
+                    <button
+                      onClick={() => removeFile(i)}
+                      className="absolute top-1 right-1 bg-black/60 rounded-full p-0.5 text-white"
+                      aria-label="Entfernen"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+                {analysisFiles.length < 3 && (
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    className="aspect-square rounded-xl border-2 border-dashed border-border flex flex-col items-center justify-center gap-1 text-muted-foreground hover:border-primary hover:text-primary transition-colors"
+                  >
+                    <ImagePlus className="w-6 h-6" />
+                    <span className="text-xs">Foto</span>
+                  </button>
+                )}
+              </div>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+                multiple
+                capture="environment"
+                className="hidden"
+                onChange={(e) => addFiles(e.target.files)}
+              />
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
-              {previewUrls.map((url, i) => (
-                <div key={i} className="relative aspect-square rounded-xl overflow-hidden bg-muted">
-                  <img src={url} alt={`Foto ${i + 1}`} className="w-full h-full object-cover" />
-                  <button
-                    onClick={() => removeFile(i)}
-                    className="absolute top-1 right-1 bg-black/60 rounded-full p-0.5 text-white"
-                    aria-label="Entfernen"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+            {/* Hints */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-base font-semibold mb-0.5">Hinweise (optional)</h2>
+                  <p className="text-sm text-muted-foreground">
+                    Wichtige Details für die KI: Zustand, Besonderheiten, Zubehör…
+                  </p>
                 </div>
-              ))}
-              {analysisFiles.length < 3 && (
-                <button
-                  onClick={() => fileInputRef.current?.click()}
-                  className="aspect-square rounded-xl border-2 border-dashed border-border flex flex-col items-center justify-center gap-1 text-muted-foreground hover:border-primary hover:text-primary transition-colors"
-                >
-                  <ImagePlus className="w-6 h-6" />
-                  <span className="text-xs">Foto</span>
-                </button>
+                {hasSpeechSupport && (
+                  <Button
+                    variant={isRecording ? 'destructive' : 'outline'}
+                    size="icon"
+                    onClick={toggleRecording}
+                    className="shrink-0 ml-3"
+                    title={isRecording ? 'Aufnahme stoppen' : 'Per Sprache eingeben'}
+                  >
+                    {isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                  </Button>
+                )}
+              </div>
+              <Textarea
+                value={hints}
+                onChange={(e) => setHints(e.target.value)}
+                placeholder={isRecording ? '🎙 Sprich jetzt…' : 'z.B. „Kleiner Kratzer links, Originalverpackung, voll funktionsfähig"'}
+                rows={3}
+                className="resize-none text-sm"
+              />
+              {isRecording && (
+                <p className="text-xs text-destructive flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-destructive animate-pulse inline-block" />
+                  Aufnahme läuft — tippe zum Stoppen auf das Mikrofon-Symbol
+                </p>
               )}
             </div>
 
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
-              multiple
-              capture="environment"
-              className="hidden"
-              onChange={(e) => addFiles(e.target.files)}
-            />
-
-            <div className="flex flex-col gap-3">
+            {/* CTAs */}
+            <div className="flex flex-col gap-3 pt-2">
               <Button
                 onClick={runAnalysis}
                 disabled={analysisFiles.length === 0}
@@ -249,7 +313,12 @@ export default function NewItemPage() {
                 <Sparkles className="w-4 h-4 mr-2" />
                 KI-Analyse starten
               </Button>
-              <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={skipAnalysis}>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-muted-foreground"
+                onClick={() => setStep('review')}
+              >
                 Überspringen — manuell ausfüllen
               </Button>
             </div>
@@ -271,7 +340,7 @@ export default function NewItemPage() {
           </div>
         )}
 
-        {/* ── Step 3: Review form ── */}
+        {/* ── Step 3: Review + save ── */}
         {step === 'review' && (
           <div className="space-y-5">
             {analysisFailed && (
@@ -318,26 +387,18 @@ export default function NewItemPage() {
                 <div>
                   <Label>Kategorie</Label>
                   <Select value={category} onValueChange={setCategory}>
-                    <SelectTrigger className="mt-1">
-                      <SelectValue placeholder="Wählen…" />
-                    </SelectTrigger>
+                    <SelectTrigger className="mt-1"><SelectValue placeholder="Wählen…" /></SelectTrigger>
                     <SelectContent>
-                      {CATEGORIES.map((c) => (
-                        <SelectItem key={c} value={c}>{c}</SelectItem>
-                      ))}
+                      {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
                 <div>
                   <Label>Zustand</Label>
                   <Select value={condition} onValueChange={(v) => setCondition(v as ItemCondition)}>
-                    <SelectTrigger className="mt-1">
-                      <SelectValue />
-                    </SelectTrigger>
+                    <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {CONDITIONS.map((c) => (
-                        <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
-                      ))}
+                      {CONDITIONS.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
@@ -352,20 +413,27 @@ export default function NewItemPage() {
                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag() } }}
                     placeholder="Tag hinzufügen…"
                   />
-                  <Button type="button" variant="outline" onClick={addTag} disabled={tags.length >= 8}>
-                    +
-                  </Button>
+                  <Button type="button" variant="outline" onClick={addTag} disabled={tags.length >= 8}>+</Button>
                 </div>
                 {tags.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 mt-2">
                     {tags.map((tag) => (
-                      <Badge key={tag} variant="secondary" className="cursor-pointer" onClick={() => removeTag(tag)}>
+                      <Badge key={tag} variant="secondary" className="cursor-pointer" onClick={() => setTags((p) => p.filter((t) => t !== tag))}>
                         {tag} <X className="w-3 h-3 ml-1" />
                       </Badge>
                     ))}
                   </div>
                 )}
               </div>
+
+              {/* Price — available at creation */}
+              <PriceWidget
+                title={title}
+                category={category}
+                condition={condition}
+                price={price}
+                onPriceChange={setPrice}
+              />
             </div>
           </div>
         )}

@@ -216,7 +216,7 @@ test.describe('PROJ-3: Photo Management', () => {
     await registerAndLogin(page)
     await page.goto('/items/new')
     // Step 1 asks for "Fotos für die KI" (analysis photos)
-    await expect(page.getByText('Fotos für die KI')).toBeVisible()
+    await expect(page.getByText('Fotos & Hinweise')).toBeVisible()
     // After skipping to review and saving, item detail has its own "Foto hinzufügen" button
     await page.getByRole('button', { name: /überspringen/i }).click()
     await page.getByLabel('Titel').fill('Separater Fototest')

@@ -43,6 +43,22 @@ const GOOD_SUGGESTION = {
   max: 320,
   sourceCount: 12,
   rationale: 'Basierend auf 12 ähnlichen Anzeigen auf Kleinanzeigen.de und eBay.',
+  sources: [
+    { title: 'iPhone 13 Pro 256GB Space Grau', url: 'https://www.kleinanzeigen.de/s-anzeige/1', price: 240 },
+    { title: 'Apple iPhone 13 Pro wie neu', url: 'https://www.ebay.de/itm/2', price: 260 },
+  ],
+}
+
+const NEW_ITEM_SUGGESTION = {
+  suggestedPrice: 899,
+  min: 799,
+  max: 999,
+  sourceCount: 5,
+  rationale: 'Neupreis laut aktuellem Markt.',
+  sources: [
+    { title: 'iPhone 13 Pro neu original', url: 'https://www.amazon.de/dp/1', price: 899 },
+    { title: 'iPhone 13 Pro versiegelt', url: 'https://www.ebay.de/itm/3', price: 920 },
+  ],
 }
 
 const NO_RESULTS = {
@@ -190,6 +206,59 @@ test.describe('PROJ-4: AI Price Suggestion', () => {
     await expect(page.getByText('Preisvorschlag')).toBeVisible({ timeout: 10000 })
     // EUR symbol present for suggested price (the large price text)
     await expect(page.locator('p.text-2xl').filter({ hasText: '€250.00' })).toBeVisible()
+  })
+
+  // Improvement — source links shown for second-hand items (up to 2)
+  test('suggestion card shows up to 2 comparison links for second-hand items', async ({ page }) => {
+    await registerAndLogin(page)
+    await createItemAndNavigate(page)
+    await mockPriceSuggestion(page, GOOD_SUGGESTION)
+    await page.locator('button[title="KI-Preisvorschlag"]').click()
+    await expect(page.getByText('Preisvorschlag')).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText('Vergleichsanzeige 1')).toBeVisible()
+    await expect(page.getByText('Vergleichsanzeige 2')).toBeVisible()
+    const links = page.getByRole('link', { name: /vergleichsanzeige/i })
+    await expect(links).toHaveCount(2)
+  })
+
+  // Improvement — only 1 source link for new items
+  test('suggestion card shows only 1 link for new items', async ({ page }) => {
+    await registerAndLogin(page)
+    // Create item with condition 'new'
+    const res = await page.evaluate(async () => {
+      const r = await fetch('/api/items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'iPhone 13 Pro neu', category: 'Elektronik', condition: 'new' }),
+      })
+      return r.json()
+    })
+    await page.goto(`/items/${res.id}`)
+    await page.route('/api/price-suggestion', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(NEW_ITEM_SUGGESTION) })
+    })
+    await page.locator('button[title="KI-Preisvorschlag"]').click()
+    await expect(page.getByText('Preisvorschlag')).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText('Neupreis ansehen')).toBeVisible()
+    const links = page.getByRole('link', { name: /neupreis ansehen/i })
+    await expect(links).toHaveCount(1)
+  })
+
+  // Improvement — price widget available during item creation
+  test('price widget is available on the create item review step', async ({ page }) => {
+    await registerAndLogin(page)
+    await page.goto('/items/new')
+    await page.getByRole('button', { name: /überspringen/i }).click()
+    // PriceWidget should be visible at creation
+    await expect(page.getByText('Preis (€)')).toBeVisible()
+    await expect(page.locator('button[title="KI-Preisvorschlag"]')).toBeVisible()
+    // Can set price manually before saving
+    await page.getByLabel('Titel').fill('Testgerät')
+    await page.locator('input[type="number"]').fill('49')
+    await page.getByRole('button', { name: 'Artikel speichern' }).click()
+    await page.waitForURL(/\/items\/[a-f0-9-]+/, { timeout: 15000 })
+    // Price should be persisted on detail page
+    await expect(page.locator('input[type="number"]')).toHaveValue('49')
   })
 
   // Security — unauthenticated request is blocked

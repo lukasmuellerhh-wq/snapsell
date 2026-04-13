@@ -57,7 +57,7 @@ test.describe('PROJ-1: AI Item Analysis', () => {
   test('new item page shows photo capture step with KI-Analyse button', async ({ page }) => {
     await registerAndLogin(page)
     await page.goto('/items/new')
-    await expect(page.getByText('Fotos für die KI')).toBeVisible()
+    await expect(page.getByText('Fotos & Hinweise')).toBeVisible()
     await expect(page.getByRole('button', { name: /KI-Analyse starten/i })).toBeVisible()
     // Analyze button is disabled until a photo is selected
     await expect(page.getByRole('button', { name: /KI-Analyse starten/i })).toBeDisabled()
@@ -301,6 +301,43 @@ test.describe('PROJ-1: AI Item Analysis', () => {
 
     // Photo gallery should show 1 photo (the analysis photo was uploaded)
     await expect(page.getByText(/fotos \(1\/10\)/i)).toBeVisible({ timeout: 10000 })
+  })
+
+  // Improvement — hints textarea visible at photo capture step
+  test('hints textarea is visible on photo capture step', async ({ page }) => {
+    await registerAndLogin(page)
+    await page.goto('/items/new')
+    await expect(page.getByText('Hinweise (optional)')).toBeVisible()
+    await expect(page.getByPlaceholder(/kleiner kratzer/i)).toBeVisible()
+  })
+
+  // Improvement — hints accepted as text input before analysis
+  test('user can type hints before running AI analysis', async ({ page }) => {
+    await registerAndLogin(page)
+    await page.goto('/items/new')
+    const textarea = page.getByPlaceholder(/kleiner kratzer/i)
+    await textarea.fill('Kleiner Kratzer links, Originalverpackung vorhanden')
+    await expect(textarea).toHaveValue('Kleiner Kratzer links, Originalverpackung vorhanden')
+  })
+
+  // Improvement — re-analyze panel is visible on item detail page
+  test('re-analyze panel is visible and collapsible on item detail page', async ({ page }) => {
+    await registerAndLogin(page)
+    const res = await page.evaluate(async () => {
+      const r = await fetch('/api/items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'Test Re-Analyze' }),
+      })
+      return r.json()
+    })
+    await page.goto(`/items/${res.id}`)
+    // Collapsible panel header should be visible
+    await expect(page.getByText('KI-Analyse erneut ausführen')).toBeVisible()
+    // Click to expand
+    await page.getByText('KI-Analyse erneut ausführen').click()
+    // Hints textarea inside panel should appear
+    await expect(page.getByText('Hinweise für die KI (optional)')).toBeVisible()
   })
 
 })

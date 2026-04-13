@@ -19,12 +19,19 @@ const CONDITION_LABELS: Record<string, string> = {
   poor: 'Stark gebraucht',
 }
 
+export interface PriceSource {
+  title: string
+  url: string
+  price: number
+}
+
 interface PriceResult {
   suggestedPrice: number | null
   min: number | null
   max: number | null
   sourceCount: number
   rationale: string
+  sources?: PriceSource[]
 }
 
 function parseAndClamp(data: PriceResult): PriceResult {
@@ -54,8 +61,8 @@ async function withWebSearch(searchQuery: string): Promise<PriceResult> {
         role: 'user',
         content: `Suche nach aktuellen Secondhand-Preisen für "${searchQuery}" auf Kleinanzeigen.de und eBay.de.
 Antworte NUR mit einem validen JSON-Objekt (kein Markdown):
-{"suggestedPrice":<Median €>,"min":<Min €>,"max":<Max €>,"sourceCount":<Anzahl>,"rationale":"<1-2 Sätze auf Deutsch>"}
-Falls keine Preise gefunden: {"suggestedPrice":null,"min":null,"max":null,"sourceCount":0,"rationale":"Keine vergleichbaren Anzeigen gefunden."}`,
+{"suggestedPrice":<Median €>,"min":<Min €>,"max":<Max €>,"sourceCount":<Anzahl>,"rationale":"<1-2 Sätze auf Deutsch>","sources":[{"title":"<Anzeigentitel>","url":"<URL der Anzeige>","price":<Preis in €>}]}
+Füge bis zu 2 konkrete Anzeigen-Links in "sources" ein. Falls keine Preise gefunden: {"suggestedPrice":null,"min":null,"max":null,"sourceCount":0,"rationale":"Keine vergleichbaren Anzeigen gefunden.","sources":[]}`,
       },
     ],
   })
@@ -80,7 +87,7 @@ Kategorie: ${category || 'unbekannt'}
 Zustand: ${condLabel || 'unbekannt'}
 
 Antworte NUR mit einem validen JSON-Objekt (kein Markdown):
-{"suggestedPrice":<empfohlener Preis in €>,"min":<Mindestpreis>,"max":<Höchstpreis>,"sourceCount":0,"rationale":"<1-2 Sätze Begründung auf Deutsch, inklusive Hinweis dass dies eine KI-Schätzung ist>"}`,
+{"suggestedPrice":<empfohlener Preis in €>,"min":<Mindestpreis>,"max":<Höchstpreis>,"sourceCount":0,"rationale":"<1-2 Sätze Begründung auf Deutsch, inklusive Hinweis dass dies eine KI-Schätzung ist>","sources":[]}`,
       },
     ],
   })

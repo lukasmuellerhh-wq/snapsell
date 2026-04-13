@@ -175,15 +175,32 @@ User edits → taps Save → PROJ-2 stores item in Dexie (IndexedDB)
 ---
 
 ### Test Files
-- Unit tests: `src/app/api/analyze/analyze.test.ts` (8 tests)
+- Unit tests: `src/app/api/analyze/analyze.test.ts` (10 tests — includes hints feature tests)
 - Unit tests: `src/lib/imageUtils.test.ts` (7 tests)
-- E2E tests: `tests/PROJ-1-ai-item-analysis.spec.ts` (10 tests × 2 browsers = 20 runs — all pass)
+- E2E tests: `tests/PROJ-1-ai-item-analysis.spec.ts` (13 tests × 2 browsers = 26 runs — all pass)
+
+---
+
+### UI Improvements QA (2026-04-13)
+
+Three improvements tested and approved:
+
+| Improvement | Result | Notes |
+|---|---|---|
+| Hints textarea visible on photo capture step | ✅ PASS | "Hinweise (optional)" heading + placeholder text present |
+| User can type hints before analysis | ✅ PASS | Textarea accepts and retains text |
+| Hints passed to /api/analyze as `hints` field | ✅ PASS | Unit test verifies prompt includes seller hints |
+| Empty/whitespace hints not included in prompt | ✅ PASS | Unit test verifies no "Zusätzliche Hinweise" when hints blank |
+| Re-analyze panel visible on item detail | ✅ PASS | Collapsible "KI-Analyse erneut ausführen" panel found |
+| Re-analyze panel expands to show hints textarea | ✅ PASS | "Hinweise für die KI (optional)" visible after expand |
+
+**Regression Bug Fixed:** E2E tests for PROJ-1 and PROJ-3 were checking for heading text "Fotos für die KI" which changed to "Fotos & Hinweise" in the new unified view. Tests updated to match current UI — all pass.
 
 ---
 
 ### Production-Ready Decision: ✅ APPROVED
 
-Both bugs fixed. No Critical or High bugs remaining. All 43 unit tests and 22 E2E tests pass.
+Both bugs fixed. No Critical or High bugs remaining. All unit tests and E2E tests pass.
 
 ## Deployment
 

@@ -32,6 +32,7 @@ function makeRequest(files: File[]): NextRequest {
   // Mock formData() to avoid undici multipart serialization issues in jsdom
   req.formData = vi.fn().mockResolvedValue({
     getAll: (key: string) => (key === 'images' ? files : []),
+    get: (_key: string) => null,
   } as unknown as FormData)
   return req
 }
@@ -148,5 +149,37 @@ describe('POST /api/analyze', () => {
     const req = makeRequest([makeJpeg()])
     await POST(req)
     expect(mockCreate.mock.calls[0][0].model).toBe('claude-sonnet-4-6')
+  })
+
+  it('includes seller hints in the Claude prompt when provided', async () => {
+    mockCreate.mockResolvedValue({
+      content: [{ type: 'text', text: VALID_JSON_RESPONSE }],
+    })
+    const req = new NextRequest('http://localhost/api/analyze', { method: 'POST' })
+    req.formData = vi.fn().mockResolvedValue({
+      getAll: (key: string) => (key === 'images' ? [makeJpeg()] : []),
+      get: (key: string) => (key === 'hints' ? 'Kleiner Kratzer, Originalverpackung' : null),
+    } as unknown as FormData)
+    await POST(req)
+    const promptText = mockCreate.mock.calls[0][0].messages[0].content.find(
+      (c: { type: string }) => c.type === 'text'
+    )?.text
+    expect(promptText).toContain('Kleiner Kratzer, Originalverpackung')
+  })
+
+  it('omits hints section when hints field is empty', async () => {
+    mockCreate.mockResolvedValue({
+      content: [{ type: 'text', text: VALID_JSON_RESPONSE }],
+    })
+    const req = new NextRequest('http://localhost/api/analyze', { method: 'POST' })
+    req.formData = vi.fn().mockResolvedValue({
+      getAll: (key: string) => (key === 'images' ? [makeJpeg()] : []),
+      get: (_key: string) => '   ', // whitespace-only → trimmed to empty
+    } as unknown as FormData)
+    await POST(req)
+    const promptText = mockCreate.mock.calls[0][0].messages[0].content.find(
+      (c: { type: string }) => c.type === 'text'
+    )?.text
+    expect(promptText).not.toContain('Zusätzliche Hinweise')
   })
 })
