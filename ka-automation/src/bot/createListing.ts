@@ -304,21 +304,31 @@ async function submitAndCaptureUrl(page: Page, screenshot: Screenshot): Promise<
   // Dismiss GDPR banner one more time — it can re-appear and block clicks
   await dismissCookieBanner(page)
 
-  // Try the real publish button first, then fall back to saving as draft
-  // The codegen showed "Entwurf speichern" (save draft) — the actual publish button
-  // is likely "Anzeige aufgeben" or "Jetzt inserieren"
+  // KA_DRY_RUN=true → save as draft ("Entwurf speichern") — safe for testing
+  // KA_DRY_RUN=false/unset → publish live ("Anzeige aufgeben")
+  const dryRun = process.env.KA_DRY_RUN === 'true'
   const submitBtn = page.getByRole('button', { name: /Anzeige aufgeben|Jetzt inserieren/i }).first()
   const draftBtn = page.getByRole('button', { name: 'Entwurf speichern' }).first()
 
   const urlBeforeSubmit = page.url()
 
-  if (await submitBtn.isVisible({ timeout: 3_000 }).catch(() => false)) {
-    await submitBtn.click()
-  } else if (await draftBtn.isVisible({ timeout: 3_000 }).catch(() => false)) {
-    console.warn('[bot] publish button not found — saving as draft')
-    await draftBtn.click()
+  if (dryRun) {
+    console.log('[bot] DRY RUN — saving as draft instead of publishing')
+    if (await draftBtn.isVisible({ timeout: 5_000 }).catch(() => false)) {
+      await draftBtn.click()
+    } else {
+      throw new Error('Entwurf-speichern-Button nicht gefunden')
+    }
   } else {
-    throw new Error('Kein Absende-Button gefunden')
+    console.log('[bot] PRODUCTION — publishing listing')
+    if (await submitBtn.isVisible({ timeout: 5_000 }).catch(() => false)) {
+      await submitBtn.click()
+    } else if (await draftBtn.isVisible({ timeout: 3_000 }).catch(() => false)) {
+      console.warn('[bot] publish button not found — falling back to draft')
+      await draftBtn.click()
+    } else {
+      throw new Error('Kein Absende-Button gefunden')
+    }
   }
 
   // Take screenshot right after clicking submit — shows the current page state

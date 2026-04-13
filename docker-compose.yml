@@ -47,13 +47,25 @@ services:
       timeout: 5s
       retries: 5
 
-  # ka-automation:
-  #   build: ./ka-automation
-  #   restart: unless-stopped
-  #   ports:
-  #     - "4000:4000"
-  #   environment:
-  #     - PORT=4000
+  ka-automation:
+    build: ./ka-automation
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    environment:
+      - PORT=4000
+      - MAX_CONCURRENT_JOBS=2
+      # KA_DRY_RUN=true → save listing as draft (Entwurf speichern) — safe for testing
+      # KA_DRY_RUN=false → publish listing live (Anzeige aufgeben) — production only
+      - KA_DRY_RUN=true
+      # Restrict to calls from next-app only (optional, recommended in production)
+      # - ALLOWED_ORIGIN=http://next-app:3000
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:4000/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      start_period: 15s
+      retries: 3
 
 volumes:
   postgres_data:
