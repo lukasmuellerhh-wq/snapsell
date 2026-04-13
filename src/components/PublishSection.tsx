@@ -51,15 +51,22 @@ export function PublishSection({ item, onItemUpdate }: PublishSectionProps) {
         if (data.status === 'done') {
           clearInterval(interval)
           setStatus('done')
-          setListingUrl(data.listingUrl)
-          // Update item via API
-          await fetch(`/api/items/${item.id}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ publishedUrl: data.listingUrl, status: 'published' }),
-          })
-          onItemUpdate({ publishedUrl: data.listingUrl, status: 'published' })
-          toast.success('Erfolgreich auf Kleinanzeigen veröffentlicht!')
+          // Only treat as a real listing URL if it looks like a KA listing page
+          const realUrl = data.listingUrl && data.listingUrl.includes('kleinanzeigen.de/s-anzeige')
+            ? data.listingUrl : null
+          setListingUrl(realUrl)
+          // Only persist the URL to the DB if we got a real listing URL back
+          if (realUrl) {
+            await fetch(`/api/items/${item.id}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ publishedUrl: realUrl, status: 'published' }),
+            })
+            onItemUpdate({ publishedUrl: realUrl, status: 'published' })
+            toast.success('Erfolgreich auf Kleinanzeigen veröffentlicht!')
+          } else {
+            toast.success('Entwurf gespeichert!')
+          }
         } else if (data.status === 'failed') {
           clearInterval(interval)
           setStatus('failed')
@@ -152,20 +159,24 @@ export function PublishSection({ item, onItemUpdate }: PublishSectionProps) {
       <h3 className="text-sm font-medium">Veröffentlichen</h3>
 
       {/* Success state */}
-      {(status === 'done' || listingUrl) && listingUrl ? (
+      {(status === 'done' || listingUrl) ? (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-3">
           <div className="flex items-start gap-3">
             <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-emerald-800">Auf Kleinanzeigen veröffentlicht</p>
-              <a
-                href={listingUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs text-emerald-600 underline flex items-center gap-1 mt-1 truncate"
-              >
-                Anzeige ansehen <ExternalLink className="w-3 h-3 shrink-0" />
-              </a>
+              <p className="text-sm font-medium text-emerald-800">
+                {listingUrl ? 'Auf Kleinanzeigen veröffentlicht' : 'Entwurf gespeichert'}
+              </p>
+              {listingUrl && (
+                <a
+                  href={listingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-emerald-600 underline flex items-center gap-1 mt-1 truncate"
+                >
+                  Anzeige ansehen <ExternalLink className="w-3 h-3 shrink-0" />
+                </a>
+              )}
             </div>
           </div>
           <Button
