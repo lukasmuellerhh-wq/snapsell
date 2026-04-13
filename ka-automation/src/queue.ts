@@ -65,7 +65,7 @@ function scheduleJob(jobId: string): void {
   job.status = 'running'
   job.updatedAt = new Date()
 
-  runPublishBot(job.itemData, job.credentials)
+  runPublishBot(job.itemData, job.credentials, jobId)
     .then((result: BotResult) => {
       updateJob(jobId, 'done', { listingUrl: result.listingUrl, screenshotPaths: result.screenshotPaths })
     })

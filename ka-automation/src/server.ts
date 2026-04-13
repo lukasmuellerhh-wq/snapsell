@@ -1,5 +1,7 @@
 import express, { Request, Response, NextFunction } from 'express'
 import * as fs from 'fs'
+import * as path from 'path'
+import { screenshotDirForJob } from './bot/createListing'
 import { createJob, getJob } from './queue'
 import { CreateJobRequest } from './types'
 
@@ -85,22 +87,28 @@ app.get('/jobs/:jobId', (req: Request, res: Response): void => {
  * Useful for debugging headless browser failures.
  */
 app.get('/jobs/:jobId/screenshot', (req: Request, res: Response): void => {
-  const job = getJob(req.params.jobId)
-  if (!job) { res.status(404).json({ error: 'Job not found' }); return }
+  const { jobId } = req.params
 
-  const paths = job.result.screenshotPaths ?? []
-  // Return the last screenshot (most recent state)
-  const screenshotPath = req.query.index !== undefined
-    ? paths[parseInt(req.query.index as string)]
-    : paths[paths.length - 1]
+  // Read screenshots directly from disk — available even if job threw before returning
+  const dir = screenshotDirForJob(jobId)
+  const files = fs.existsSync(dir)
+    ? fs.readdirSync(dir).filter(f => f.endsWith('.png')).sort()
+    : []
 
-  if (!screenshotPath || !fs.existsSync(screenshotPath)) {
-    res.status(404).json({ error: 'No screenshot available', available: paths.length })
+  if (files.length === 0) {
+    res.status(404).json({ error: 'No screenshot available', jobId })
     return
   }
 
+  // ?index=N selects a specific screenshot; default is the last one
+  const idx = req.query.index !== undefined ? parseInt(req.query.index as string) : files.length - 1
+  const file = files[Math.min(idx, files.length - 1)]
+  const filePath = path.join(dir, file)
+
   res.setHeader('Content-Type', 'image/png')
-  res.send(fs.readFileSync(screenshotPath))
+  res.setHeader('X-Screenshot-Name', file)
+  res.setHeader('X-Screenshot-Count', String(files.length))
+  res.send(fs.readFileSync(filePath))
 })
 
 // ─── Start ────────────────────────────────────────────────────────────────────

@@ -9,13 +9,23 @@ import { resolveCategory, resolveCondition } from './categoryMap'
 const SCREENSHOT_DIR = '/tmp/ka-screenshots'
 fs.mkdirSync(SCREENSHOT_DIR, { recursive: true })
 
-export async function takeScreenshot(page: Page, label: string): Promise<string | null> {
+/** Returns the directory where screenshots for a given jobId are stored. */
+export function screenshotDirForJob(jobId: string): string {
+  const dir = path.join(SCREENSHOT_DIR, jobId)
+  fs.mkdirSync(dir, { recursive: true })
+  return dir
+}
+
+export async function takeScreenshot(page: Page, label: string, jobId: string): Promise<string | null> {
   try {
-    const filePath = path.join(SCREENSHOT_DIR, `${label}-${Date.now()}.png`)
+    const dir = screenshotDirForJob(jobId)
+    const index = fs.readdirSync(dir).length
+    const filePath = path.join(dir, `${String(index).padStart(2, '0')}-${label}.png`)
     await page.screenshot({ path: filePath, fullPage: true })
     console.log(`[bot] screenshot saved: ${filePath}`)
     return filePath
-  } catch {
+  } catch (err) {
+    console.warn('[bot] screenshot failed:', err)
     return null
   }
 }
@@ -29,7 +39,7 @@ export interface BotResult {
   screenshotPaths: string[]
 }
 
-export async function runPublishBot(item: ItemData, credentials: Credentials): Promise<BotResult> {
+export async function runPublishBot(item: ItemData, credentials: Credentials, jobId: string): Promise<BotResult> {
   const browser = await chromium.launch({ headless: true })
   const context = await browser.newContext({
     userAgent:
@@ -41,7 +51,7 @@ export async function runPublishBot(item: ItemData, credentials: Credentials): P
   const screenshotPaths: string[] = []
 
   const screenshot = async (label: string) => {
-    const p = await takeScreenshot(page, label)
+    const p = await takeScreenshot(page, label, jobId)
     if (p) screenshotPaths.push(p)
   }
 
