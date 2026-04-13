@@ -92,28 +92,48 @@ type Screenshot = (label: string) => Promise<void>
 async function createListing(page: Page, item: ItemData, localPhotoPaths: string[], screenshot: Screenshot): Promise<string> {
   console.log('[bot] navigating to listing wizard via "Inserieren" link')
 
-  // Codegen: page.getByRole('link', { name: 'Inserieren' }).click()
   await page.getByRole('link', { name: 'Inserieren' }).click()
+  await dismissCookieBanner(page)
 
-  // The first step is category selection — navigate by URL with category ID which is more reliable
+  // Fill title — Kleinanzeigen uses it to auto-detect the category on Tab
+  // Codegen: getByRole('textbox', { name: 'Titel' }) is the first input after clicking Inserieren
+  const titleField = page.locator([
+    'input[role="combobox"]',
+    'input[placeholder*="Titel"]',
+    'input[name*="title"]',
+    '#postad-title',
+  ].join(', ')).first()
+
+  await titleField.waitFor({ state: 'visible', timeout: 15_000 })
+  await titleField.click()
+  await titleField.fill(item.title)
+  await screenshot('title-filled')
+
+  // Tab triggers category auto-detection
+  await titleField.press('Tab')
+  await page.waitForTimeout(2_000)
+  await screenshot('after-tab-category-detection')
+
+  // At this point Kleinanzeigen either shows a category suggestion panel or
+  // navigates directly to the full form. We navigate to the form with our chosen
+  // catId to ensure the correct category, then re-fill the title.
   const ka = resolveCategory(item.category)
-  console.log(`[bot] selecting category: ${ka.name} (id=${ka.id})`)
+  console.log(`[bot] navigating to form with category: ${ka.name} (id=${ka.id})`)
   await page.goto(
     `https://www.kleinanzeigen.de/p-anzeige-aufgeben-schritt2.html?catId=${ka.id}`,
     { waitUntil: 'domcontentloaded', timeout: 30_000 }
   )
-
-  // GDPR banner can re-appear on new page navigations — dismiss it before interacting
   await dismissCookieBanner(page)
 
-  // Wait for the listing form to be ready (title field is the first input)
+  // Wait for the full form and fill title again (new page load cleared it)
   await page.getByRole('textbox', { name: 'Titel' }).waitFor({ state: 'visible', timeout: 15_000 })
+  await page.getByRole('textbox', { name: 'Titel' }).fill(item.title)
+  await screenshot('form-ready')
 
-  // Fill in all listing details
+  // Fill remaining fields
   await fillListingDetails(page, item, localPhotoPaths)
   await screenshot('before-submit')
 
-  // Submit and capture the listing URL
   return await submitAndCaptureUrl(page, screenshot)
 }
 
@@ -121,10 +141,6 @@ async function createListing(page: Page, item: ItemData, localPhotoPaths: string
 
 async function fillListingDetails(page: Page, item: ItemData, localPhotoPaths: string[]): Promise<void> {
   console.log('[bot] filling listing details')
-
-  // Title — codegen: getByRole('textbox', { name: 'Titel' })
-  await page.getByRole('textbox', { name: 'Titel' }).fill(item.title)
-  await page.getByRole('textbox', { name: 'Titel' }).press('Tab')
 
   // Condition — codegen: button → scrollable dropdown → select option → Bestätigen
   await setCondition(page, item.condition)
