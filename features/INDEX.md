@@ -28,12 +28,25 @@
 
 ## Next Available ID: PROJ-10
 
+## Bug Backlog
+
+> Bugs found during testing or use. To add: "add to bug backlog: ...". To fix: "fix bug BUG-X".
+
+| ID | Related Feature | Bug | Severity | Status |
+|----|----------------|-----|----------|--------|
+| BUG-1 | PROJ-5 (Kleinanzeigen Publishing) | On iPhone Safari, saving Kleinanzeigen credentials fails with "Fehler beim Speichern der Zugangsdaten" | Medium | Backlog |
+
+<!-- Next Available Bug ID: BUG-2 -->
+
 ## Improvements Backlog
 
 > Small improvements to existing features. To add: "add improvement to backlog: ...". To implement: "implement improvement IMPR-X".
 
 | ID | Related Feature | Improvement | Status |
 |----|----------------|-------------|--------|
-| — | — | No improvements yet | — |
+| IMPR-1 | PROJ-1 (AI Item Analysis) | Generate more natural-sounding descriptions — casual tone like "Hey, ich verkaufe xy..." with a fixed closing sentence that this is a private sale (e.g. "Privatverkauf, keine Garantie oder Rücknahme.") | Backlog |
+| IMPR-2 | PROJ-4 (AI Price Suggestion) | Links to the price analysis sources persist and are shown in the item overview, so the user can revisit comparable listings | Backlog |
+| IMPR-3 | PROJ-1 + PROJ-4 (AI Analysis) | Switch AI model to Haiku for both item description generation and price analysis to reduce API costs | Backlog |
+| IMPR-4 | PROJ-4 (AI Price Suggestion) | Cache price analysis result per item indefinitely — only re-fetch when user explicitly clicks "Refresh" | Backlog |
 
-<!-- Next Available ID: IMPR-1 -->
+<!-- Next Available ID: IMPR-5 -->

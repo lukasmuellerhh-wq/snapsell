@@ -63,11 +63,20 @@ docker-compose.prod.yml  Production overrides
 
 All features tracked in `features/INDEX.md`. Every skill reads it at start and updates it when done. Feature specs live in `features/PROJ-X-name.md`.
 
+## Bug Backlog
+
+Bugs are tracked in the **Bug Backlog** section of `features/INDEX.md`.
+
+- **To add:** When the user says "add to bug backlog: ..." — ask clarifying questions if severity or reproduction steps are unclear, then add a row with the next BUG-X ID and status **Backlog**. Do NOT fix it. Update the `<!-- Next Available Bug ID -->` comment.
+- **To fix:** When the user says "fix bug BUG-X" — update status to **In Progress**, fix it, then mark **Fixed**.
+- Severity levels: **Critical** (data loss, security), **High** (core feature broken), **Medium** (workaround exists), **Low** (cosmetic)
+- IDs are sequential: BUG-1, BUG-2, etc.
+
 ## Improvements Backlog
 
 Small improvements to existing features are tracked in the **Improvements Backlog** section of `features/INDEX.md`.
 
-- **To add:** When the user says "add improvement to backlog: ..." — add a row to the backlog table with the next IMPR-X ID and status **Backlog**. Do NOT implement it. Update the `<!-- Next Available ID -->` comment.
+- **To add:** When the user says "add improvement to backlog: ..." — before recording it, ask a few clarifying questions and propose design choices if the improvement is ambiguous or has meaningful decisions (e.g. where it appears, how it behaves, what the fallback is). Skip questions only if the improvement is completely unambiguous. Once clarified, add a row to the backlog table with the next IMPR-X ID and status **Backlog**. Do NOT implement it. Update the `<!-- Next Available ID -->` comment.
 - **To implement:** When the user says "implement improvement IMPR-X" — update its status to **In Progress**, implement it directly with `/frontend` or `/backend` (no requirements/architecture phase needed), then mark it **Done**.
 - IDs are sequential: IMPR-1, IMPR-2, etc.
 
