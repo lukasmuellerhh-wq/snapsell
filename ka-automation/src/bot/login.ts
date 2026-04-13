@@ -43,16 +43,18 @@ export async function login(page: Page, email: string, password: string): Promis
 }
 
 /**
- * Accept the GDPR cookie consent banner.
+ * Accept the GDPR cookie consent banner if visible.
+ * Exported so createListing.ts can call it after each navigation.
  * Codegen shows: getByTestId('gdpr-banner-accept')
  */
-async function dismissCookieBanner(page: Page): Promise<void> {
+export async function dismissCookieBanner(page: Page): Promise<void> {
   try {
     const banner = page.getByTestId('gdpr-banner-accept')
-    if (await banner.isVisible({ timeout: 5_000 })) {
+    if (await banner.isVisible({ timeout: 3_000 })) {
       await banner.click()
-      console.log('[login] dismissed GDPR cookie banner')
-      await page.waitForTimeout(500)
+      console.log('[bot] dismissed GDPR cookie banner')
+      // Wait for the dialog to fully disappear before continuing
+      await page.locator('#gdpr-banner, #consentBanner').waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => {})
     }
   } catch {
     // Banner not present — continue

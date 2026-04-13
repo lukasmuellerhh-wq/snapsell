@@ -3,7 +3,7 @@ import * as path from 'path'
 import * as fs from 'fs'
 import * as os from 'os'
 import { ItemData, Credentials } from '../types'
-import { login } from './login'
+import { login, dismissCookieBanner } from './login'
 import { resolveCategory, resolveCondition } from './categoryMap'
 
 /**
@@ -61,6 +61,9 @@ async function createListing(page: Page, item: ItemData, localPhotoPaths: string
     `https://www.kleinanzeigen.de/p-anzeige-aufgeben-schritt2.html?catId=${ka.id}`,
     { waitUntil: 'domcontentloaded', timeout: 30_000 }
   )
+
+  // GDPR banner can re-appear on new page navigations — dismiss it before interacting
+  await dismissCookieBanner(page)
 
   // Wait for the listing form to be ready (title field is the first input)
   await page.getByRole('textbox', { name: 'Titel' }).waitFor({ state: 'visible', timeout: 15_000 })
@@ -210,6 +213,9 @@ async function uploadPhotos(page: Page, localPhotoPaths: string[]): Promise<void
 
 async function submitAndCaptureUrl(page: Page): Promise<string> {
   console.log('[bot] submitting listing')
+
+  // Dismiss GDPR banner one more time — it can re-appear and block clicks
+  await dismissCookieBanner(page)
 
   // Try the real publish button first, then fall back to saving as draft
   // The codegen showed "Entwurf speichern" (save draft) — the actual publish button
