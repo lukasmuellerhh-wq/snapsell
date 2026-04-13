@@ -223,6 +223,8 @@ async function submitAndCaptureUrl(page: Page): Promise<string> {
   const submitBtn = page.getByRole('button', { name: /Anzeige aufgeben|Jetzt inserieren/i }).first()
   const draftBtn = page.getByRole('button', { name: 'Entwurf speichern' }).first()
 
+  const urlBeforeSubmit = page.url()
+
   if (await submitBtn.isVisible({ timeout: 3_000 }).catch(() => false)) {
     await submitBtn.click()
   } else if (await draftBtn.isVisible({ timeout: 3_000 }).catch(() => false)) {
@@ -232,15 +234,24 @@ async function submitAndCaptureUrl(page: Page): Promise<string> {
     throw new Error('Kein Absende-Button gefunden')
   }
 
-  // Wait for success or confirmation page
+  // Wait for any navigation away from the current page (URL change or full load)
+  // We use a broad condition since the post-publish redirect URL varies
   await page.waitForURL(
-    (url) =>
-      url.href.includes('m-inserat-aufgegeben') ||
-      url.href.includes('/s-anzeige/') ||
-      url.href.includes('/m-meine-anzeigen') ||
-      url.href.includes('entwuerfe'),
-    { timeout: 30_000 }
-  )
+    (url) => url.href !== urlBeforeSubmit,
+    { timeout: 45_000 }
+  ).catch(async () => {
+    // Navigation didn't happen — check if there's a visible form validation error
+    const errorText = await page.locator('[class*="error"], [class*="Error"], [role="alert"]')
+      .first()
+      .textContent({ timeout: 2_000 })
+      .catch(() => null)
+    console.error('[bot] page did not navigate after submit. Current URL:', page.url())
+    if (errorText) throw new Error(`Formularfehler: ${errorText.trim()}`)
+    throw new Error(`Seite hat nach dem Absenden nicht navigiert. Mögliche CAPTCHA- oder Validierungsfehler. URL: ${page.url()}`)
+  })
+
+  const landedUrl = page.url()
+  console.log('[bot] navigated to:', landedUrl)
 
   return await extractListingUrl(page)
 }
