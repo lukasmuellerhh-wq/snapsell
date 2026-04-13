@@ -27,6 +27,7 @@ export async function login(page: Page, email: string, password: string): Promis
 
   // Step 2: password (appears after "Weiter")
   await page.getByRole('textbox', { name: 'Passwort' }).waitFor({ state: 'visible', timeout: 10_000 })
+  await page.getByRole('textbox', { name: 'Passwort' }).click()
   await page.getByRole('textbox', { name: 'Passwort' }).fill(password)
   await page.getByRole('button', { name: 'Einloggen' }).click()
 
