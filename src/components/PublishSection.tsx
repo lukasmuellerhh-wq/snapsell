@@ -170,9 +170,23 @@ export function PublishSection({ item, onItemUpdate }: PublishSectionProps) {
         <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 space-y-3">
           <div className="flex items-start gap-3">
             <AlertCircle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
-            <div>
+            <div className="min-w-0">
               <p className="text-sm font-medium text-destructive">Veröffentlichung fehlgeschlagen</p>
               {errorMessage && <p className="text-xs text-muted-foreground mt-1">{errorMessage}</p>}
+              {jobId && (
+                <p className="text-xs text-muted-foreground mt-1 font-mono">
+                  Job-ID:{' '}
+                  <a
+                    href={`http://localhost:4000/jobs/${jobId}/screenshot`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline text-primary"
+                  >
+                    Screenshot ansehen
+                  </a>
+                  {' '}({jobId.slice(0, 8)}…)
+                </p>
+              )}
             </div>
           </div>
           <div className="flex gap-2">
