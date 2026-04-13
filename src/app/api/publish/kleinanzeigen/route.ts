@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
-import { getPhotoUrl } from '@/lib/storage'
+import { getPhotoUrlInternal } from '@/lib/storage'
 
 /**
  * Kleinanzeigen Publishing API
@@ -42,21 +42,14 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  // Convert photoKeys → presigned MinIO URLs so the bot can download the photos.
-  // The presigned URLs are generated with MINIO_ENDPOINT (e.g. http://localhost:9000)
-  // which is reachable from the host but NOT from inside the ka-automation container.
-  // We rewrite the hostname to the Docker-internal service name so the bot can fetch them.
-  const MINIO_INTERNAL_URL = process.env.MINIO_INTERNAL_URL || 'http://minio:9000'
-  const MINIO_ENDPOINT = process.env.MINIO_ENDPOINT || 'http://localhost:9000'
-
+  // Convert photoKeys → presigned MinIO URLs signed for the Docker-internal hostname
+  // so ka-automation (running inside Docker) can fetch them directly from minio:9000.
   const payload = body as Record<string, unknown>
   const item = payload.item as Record<string, unknown> | undefined
   if (item && Array.isArray(item.photoKeys) && item.photoKeys.length > 0) {
-    const urls = await Promise.all(
-      (item.photoKeys as string[]).map((key) => getPhotoUrl(key))
+    item.photoUrls = await Promise.all(
+      (item.photoKeys as string[]).map((key) => getPhotoUrlInternal(key))
     )
-    // Rewrite localhost → minio internal hostname so ka-automation (Docker container) can reach it
-    item.photoUrls = urls.map((url) => url.replace(MINIO_ENDPOINT, MINIO_INTERNAL_URL))
     delete item.photoKeys
   }
 

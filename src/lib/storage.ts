@@ -39,10 +39,34 @@ export async function uploadPhoto(
 
 /**
  * Generate a pre-signed URL valid for 15 minutes.
+ * Uses MINIO_ENDPOINT (e.g. http://localhost:9000) — reachable from the browser/host.
  */
 export async function getPhotoUrl(key: string): Promise<string> {
   return getSignedUrl(
     s3,
+    new GetObjectCommand({ Bucket: BUCKET, Key: key }),
+    { expiresIn: 900 },
+  )
+}
+
+/**
+ * Generate a pre-signed URL using the Docker-internal MinIO hostname.
+ * Use this when the URL will be fetched from inside a Docker container (e.g. ka-automation).
+ * The signature is valid only for the internal hostname, not for localhost.
+ */
+export async function getPhotoUrlInternal(key: string): Promise<string> {
+  const internalEndpoint = process.env.MINIO_INTERNAL_URL ?? 'http://minio:9000'
+  const internalClient = new S3Client({
+    region: 'us-east-1',
+    endpoint: internalEndpoint,
+    credentials: {
+      accessKeyId: process.env.MINIO_ACCESS_KEY!,
+      secretAccessKey: process.env.MINIO_SECRET_KEY!,
+    },
+    forcePathStyle: true,
+  })
+  return getSignedUrl(
+    internalClient,
     new GetObjectCommand({ Bucket: BUCKET, Key: key }),
     { expiresIn: 900 },
   )
