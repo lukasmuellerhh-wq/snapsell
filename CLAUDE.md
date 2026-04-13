@@ -63,6 +63,14 @@ docker-compose.prod.yml  Production overrides
 
 All features tracked in `features/INDEX.md`. Every skill reads it at start and updates it when done. Feature specs live in `features/PROJ-X-name.md`.
 
+## Improvements Backlog
+
+Small improvements to existing features are tracked in the **Improvements Backlog** section of `features/INDEX.md`.
+
+- **To add:** When the user says "add improvement to backlog: ..." — add a row to the backlog table with the next IMPR-X ID and status **Backlog**. Do NOT implement it. Update the `<!-- Next Available ID -->` comment.
+- **To implement:** When the user says "implement improvement IMPR-X" — update its status to **In Progress**, implement it directly with `/frontend` or `/backend` (no requirements/architecture phase needed), then mark it **Done**.
+- IDs are sequential: IMPR-1, IMPR-2, etc.
+
 ## Key Conventions
 
 - **Feature IDs:** PROJ-1, PROJ-2, etc. (sequential)
