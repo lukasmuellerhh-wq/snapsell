@@ -142,6 +142,9 @@ async function createListing(page: Page, item: ItemData, localPhotoPaths: string
 async function fillListingDetails(page: Page, item: ItemData, localPhotoPaths: string[]): Promise<void> {
   console.log('[bot] filling listing details')
 
+  // Dismiss any cookie banner that appeared on the form page before interacting with fields
+  await dismissCookieBanner(page)
+
   // Condition — codegen: button → scrollable dropdown → select option → Bestätigen
   await setCondition(page, item.condition)
 
