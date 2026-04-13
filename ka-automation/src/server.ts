@@ -1,4 +1,5 @@
 import express, { Request, Response, NextFunction } from 'express'
+import * as fs from 'fs'
 import { createJob, getJob } from './queue'
 import { CreateJobRequest } from './types'
 
@@ -76,6 +77,30 @@ app.get('/jobs/:jobId', (req: Request, res: Response): void => {
     createdAt: job.createdAt,
     updatedAt: job.updatedAt,
   })
+})
+
+/**
+ * GET /jobs/:jobId/screenshot
+ * Returns the most recent debug screenshot for a job as a PNG image.
+ * Useful for debugging headless browser failures.
+ */
+app.get('/jobs/:jobId/screenshot', (req: Request, res: Response): void => {
+  const job = getJob(req.params.jobId)
+  if (!job) { res.status(404).json({ error: 'Job not found' }); return }
+
+  const paths = job.result.screenshotPaths ?? []
+  // Return the last screenshot (most recent state)
+  const screenshotPath = req.query.index !== undefined
+    ? paths[parseInt(req.query.index as string)]
+    : paths[paths.length - 1]
+
+  if (!screenshotPath || !fs.existsSync(screenshotPath)) {
+    res.status(404).json({ error: 'No screenshot available', available: paths.length })
+    return
+  }
+
+  res.setHeader('Content-Type', 'image/png')
+  res.send(fs.readFileSync(screenshotPath))
 })
 
 // ─── Start ────────────────────────────────────────────────────────────────────

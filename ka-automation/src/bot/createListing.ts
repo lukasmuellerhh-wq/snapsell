@@ -6,11 +6,30 @@ import { ItemData, Credentials } from '../types'
 import { login, dismissCookieBanner } from './login'
 import { resolveCategory, resolveCondition } from './categoryMap'
 
+const SCREENSHOT_DIR = '/tmp/ka-screenshots'
+fs.mkdirSync(SCREENSHOT_DIR, { recursive: true })
+
+export async function takeScreenshot(page: Page, label: string): Promise<string | null> {
+  try {
+    const filePath = path.join(SCREENSHOT_DIR, `${label}-${Date.now()}.png`)
+    await page.screenshot({ path: filePath, fullPage: true })
+    console.log(`[bot] screenshot saved: ${filePath}`)
+    return filePath
+  } catch {
+    return null
+  }
+}
+
 /**
  * Main entry point called by the job queue.
  * Launches a headless browser, logs in, creates the listing, and returns the listing URL.
  */
-export async function runPublishBot(item: ItemData, credentials: Credentials): Promise<string> {
+export interface BotResult {
+  listingUrl: string
+  screenshotPaths: string[]
+}
+
+export async function runPublishBot(item: ItemData, credentials: Credentials): Promise<BotResult> {
   const browser = await chromium.launch({ headless: true })
   const context = await browser.newContext({
     userAgent:
@@ -19,8 +38,13 @@ export async function runPublishBot(item: ItemData, credentials: Credentials): P
     timezoneId: 'Europe/Berlin',
   })
   const page = await context.newPage()
+  const screenshotPaths: string[] = []
 
-  // Download photos to temp dir before the session starts (they need to be local files for upload)
+  const screenshot = async (label: string) => {
+    const p = await takeScreenshot(page, label)
+    if (p) screenshotPaths.push(p)
+  }
+
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ka-photos-'))
   const localPhotoPaths: string[] = []
 
@@ -33,13 +57,18 @@ export async function runPublishBot(item: ItemData, credentials: Credentials): P
       }
     }
 
-    // Step 1: Log in (starts from homepage, accepts GDPR, opens login dialog)
+    // Step 1: Log in
     await login(page, credentials.email, credentials.password)
+    await screenshot('after-login')
 
     // Step 2: Navigate to listing creation and publish
-    const listingUrl = await createListing(page, item, localPhotoPaths)
+    const listingUrl = await createListing(page, item, localPhotoPaths, screenshot)
 
-    return listingUrl
+
+    return { listingUrl, screenshotPaths }
+  } catch (err) {
+    await screenshot('error')
+    throw err
   } finally {
     await browser.close()
     fs.rmSync(tempDir, { recursive: true, force: true })
@@ -48,7 +77,9 @@ export async function runPublishBot(item: ItemData, credentials: Credentials): P
 
 // ─── Listing creation ─────────────────────────────────────────────────────────
 
-async function createListing(page: Page, item: ItemData, localPhotoPaths: string[]): Promise<string> {
+type Screenshot = (label: string) => Promise<void>
+
+async function createListing(page: Page, item: ItemData, localPhotoPaths: string[], screenshot: Screenshot): Promise<string> {
   console.log('[bot] navigating to listing wizard via "Inserieren" link')
 
   // Codegen: page.getByRole('link', { name: 'Inserieren' }).click()
@@ -70,9 +101,10 @@ async function createListing(page: Page, item: ItemData, localPhotoPaths: string
 
   // Fill in all listing details
   await fillListingDetails(page, item, localPhotoPaths)
+  await screenshot('before-submit')
 
   // Submit and capture the listing URL
-  return await submitAndCaptureUrl(page)
+  return await submitAndCaptureUrl(page, screenshot)
 }
 
 // ─── Fill details form ────────────────────────────────────────────────────────
@@ -211,7 +243,7 @@ async function uploadPhotos(page: Page, localPhotoPaths: string[]): Promise<void
 
 // ─── Submit ───────────────────────────────────────────────────────────────────
 
-async function submitAndCaptureUrl(page: Page): Promise<string> {
+async function submitAndCaptureUrl(page: Page, screenshot: Screenshot): Promise<string> {
   console.log('[bot] submitting listing')
 
   // Dismiss GDPR banner one more time — it can re-appear and block clicks
@@ -234,13 +266,18 @@ async function submitAndCaptureUrl(page: Page): Promise<string> {
     throw new Error('Kein Absende-Button gefunden')
   }
 
+  // Take screenshot right after clicking submit — shows the current page state
+  await screenshot('after-submit')
+
   // Wait for any navigation away from the current page (URL change or full load)
   // We use a broad condition since the post-publish redirect URL varies
   await page.waitForURL(
     (url) => url.href !== urlBeforeSubmit,
     { timeout: 45_000 }
   ).catch(async () => {
-    // Navigation didn't happen — check if there's a visible form validation error
+    // Navigation didn't happen — take a screenshot showing why
+    await screenshot('submit-failed')
+    // Check for visible form validation error
     const errorText = await page.locator('[class*="error"], [class*="Error"], [role="alert"]')
       .first()
       .textContent({ timeout: 2_000 })

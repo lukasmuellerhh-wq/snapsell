@@ -26,6 +26,7 @@ export interface Job {
   result: {
     listingUrl?: string
     error?: string
+    screenshotPaths?: string[]  // debug screenshots saved during the run
   }
   createdAt: Date
   updatedAt: Date

@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from 'uuid'
 import { Job, JobStatus, CreateJobRequest } from './types'
 import { runPublishBot } from './bot/createListing'
+import type { BotResult } from './bot/createListing'
 
 // ─── In-memory store ──────────────────────────────────────────────────────────
 // MVP: single Map per process. Replace with Redis+BullMQ when scaling to multiple workers.
@@ -65,8 +66,8 @@ function scheduleJob(jobId: string): void {
   job.updatedAt = new Date()
 
   runPublishBot(job.itemData, job.credentials)
-    .then((listingUrl) => {
-      updateJob(jobId, 'done', { listingUrl })
+    .then((result: BotResult) => {
+      updateJob(jobId, 'done', { listingUrl: result.listingUrl, screenshotPaths: result.screenshotPaths })
     })
     .catch((err: unknown) => {
       const msg = err instanceof Error ? err.message : String(err)
@@ -78,7 +79,7 @@ function scheduleJob(jobId: string): void {
     })
 }
 
-function updateJob(jobId: string, status: JobStatus, result: { listingUrl?: string; error?: string }): void {
+function updateJob(jobId: string, status: JobStatus, result: { listingUrl?: string; error?: string; screenshotPaths?: string[] }): void {
   const job = jobs.get(jobId)
   if (!job) return
   job.status = status
