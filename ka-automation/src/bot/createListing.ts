@@ -258,43 +258,32 @@ async function setLocation(page: Page, postcode: string): Promise<void> {
 async function uploadPhotos(page: Page, localPhotoPaths: string[]): Promise<void> {
   console.log(`[bot] uploading ${localPhotoPaths.length} photo(s)`)
   try {
-    // Kleinanzeigen uses a hidden file input — setInputFiles works on hidden inputs
-    // Try multiple selectors in order of specificity
-    const selectors = [
-      'input[type="file"][accept*="image"]',
-      'input[type="file"][multiple]',
-      'input[type="file"]',
-    ]
+    // Kleinanzeigen hides the file input inside a drag-and-drop zone.
+    // We need to find ALL file inputs (there may be multiple hidden ones).
+    const allInputs = page.locator('input[type="file"]')
+    const count = await allInputs.count()
+    console.log(`[bot] found ${count} file input(s)`)
 
-    let fileInput = null
-    for (const selector of selectors) {
-      const el = page.locator(selector).first()
-      const count = await el.count()
-      if (count > 0) {
-        fileInput = el
-        console.log(`[bot] found file input with selector: ${selector}`)
-        break
-      }
-    }
-
-    if (!fileInput) {
+    if (count === 0) {
       console.warn('[bot] no file input found — skipping photo upload')
       return
     }
 
-    // Upload all photos at once (Playwright handles hidden inputs natively)
+    // Use the last file input — Kleinanzeigen's photo input is typically the last one
+    // setInputFiles works on hidden inputs without needing them visible
+    const fileInput = allInputs.last()
     await fileInput.setInputFiles(localPhotoPaths)
-    console.log(`[bot] ${localPhotoPaths.length} photo(s) set — waiting for upload`)
+    console.log(`[bot] ${localPhotoPaths.length} photo(s) set on input — waiting for upload`)
 
-    // Wait for upload indicators to appear and then disappear
-    await page.waitForTimeout(3_000)
+    // Wait for thumbnails to appear (confirms upload started)
+    await page.waitForTimeout(5_000)
 
-    // Check for upload progress indicators and wait for them to clear
-    const progressIndicator = page.locator('[class*="upload"][class*="progress"], [class*="uploading"], .image-upload-progress').first()
-    if (await progressIndicator.isVisible({ timeout: 2_000 }).catch(() => false)) {
-      console.log('[bot] waiting for upload progress to finish…')
-      await progressIndicator.waitFor({ state: 'hidden', timeout: 60_000 }).catch(() => {
-        console.warn('[bot] upload progress indicator did not clear — continuing anyway')
+    // Wait for any upload-in-progress indicators to clear
+    const uploading = page.locator('[class*="uploading"], [class*="upload-progress"], [aria-label*="upload"]').first()
+    if (await uploading.isVisible({ timeout: 2_000 }).catch(() => false)) {
+      console.log('[bot] waiting for upload to finish…')
+      await uploading.waitFor({ state: 'hidden', timeout: 60_000 }).catch(() => {
+        console.warn('[bot] upload indicator did not clear — continuing anyway')
       })
     }
 
@@ -331,6 +320,15 @@ async function submitAndCaptureUrl(page: Page, screenshot: Screenshot): Promise<
 
   // Take screenshot right after clicking submit — shows the current page state
   await screenshot('after-submit')
+
+  // Handle "Bitte füge ein Bild hinzu" modal — appears when no photos were uploaded.
+  // Click "Ohne Bild veröffentlichen" to proceed without photos so the listing still goes through.
+  const withoutImageBtn = page.getByRole('button', { name: /Ohne Bild veröffentlichen/i })
+  if (await withoutImageBtn.isVisible({ timeout: 3_000 }).catch(() => false)) {
+    console.warn('[bot] "no image" modal appeared — clicking "Ohne Bild veröffentlichen"')
+    await withoutImageBtn.click()
+    await screenshot('after-no-image-modal')
+  }
 
   // Wait for any navigation away from the current page (URL change or full load)
   // We use a broad condition since the post-publish redirect URL varies
