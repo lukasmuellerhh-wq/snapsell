@@ -263,61 +263,21 @@ async function setLocation(page: Page, postcode: string): Promise<void> {
 async function uploadPhotos(page: Page, localPhotoPaths: string[]): Promise<void> {
   console.log(`[bot] uploading ${localPhotoPaths.length} photo(s): ${localPhotoPaths.join(', ')}`)
 
-  // Strategy 1: intercept the file chooser dialog triggered by clicking the upload zone.
-  // This is the most reliable approach for custom drag-and-drop upload components.
+  // Codegen-recorded selector: the upload zone is a button with this exact text.
+  // setInputFiles on the button element is what Playwright codegen recorded.
+  const uploadBtn = page.getByRole('button', { name: /Zieh deine Fotos hier/i }).first()
+
   try {
-    const uploadTriggers = [
-      'text=Zieh deine Fotos hier her',
-      '[class*="AddImage"], [class*="addImage"], [class*="add-image"]',
-      '[class*="upload"] button, [class*="Upload"] button',
-      'label[for*="file"], label[for*="image"], label[for*="photo"]',
-    ]
-
-    let triggered = false
-    for (const trigger of uploadTriggers) {
-      const el = page.locator(trigger).first()
-      if (await el.isVisible({ timeout: 2_000 }).catch(() => false)) {
-        console.log(`[bot] clicking upload trigger: ${trigger}`)
-        const [fileChooser] = await Promise.all([
-          page.waitForEvent('filechooser', { timeout: 5_000 }),
-          el.click(),
-        ])
-        await fileChooser.setFiles(localPhotoPaths)
-        console.log('[bot] file chooser: files set successfully')
-        triggered = true
-        break
-      }
-    }
-
-    if (!triggered) {
-      console.warn('[bot] no upload trigger found via file chooser — falling back to direct input')
-      throw new Error('no trigger')
-    }
-  } catch {
-    // Strategy 2: setInputFiles directly on a hidden input (works when the input is in the DOM)
-    const allInputs = page.locator('input[type="file"]')
-    const count = await allInputs.count()
-    console.log(`[bot] direct input fallback — found ${count} file input(s)`)
-
-    if (count === 0) {
-      console.warn('[bot] no file input found — skipping photo upload')
-      return
-    }
-
-    // Try each input until one accepts the files
-    for (let i = count - 1; i >= 0; i--) {
-      try {
-        const input = allInputs.nth(i)
-        await input.setInputFiles(localPhotoPaths)
-        console.log(`[bot] setInputFiles succeeded on input[${i}]`)
-        break
-      } catch (err) {
-        console.warn(`[bot] setInputFiles failed on input[${i}]:`, err)
-      }
-    }
+    await uploadBtn.waitFor({ state: 'visible', timeout: 10_000 })
+    await uploadBtn.setInputFiles(localPhotoPaths)
+    console.log('[bot] setInputFiles on upload button succeeded')
+  } catch (err) {
+    console.warn('[bot] setInputFiles on upload button failed:', err)
+    console.warn('[bot] skipping photo upload')
+    return
   }
 
-  // Wait for thumbnails/upload indicators
+  // Wait for thumbnails to appear
   await page.waitForTimeout(4_000)
   console.log('[bot] photo upload step complete')
 }
