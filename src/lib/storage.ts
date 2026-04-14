@@ -1,6 +1,5 @@
-import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3'
+import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
-import { GetObjectCommand } from '@aws-sdk/client-s3'
 
 const BUCKET = process.env.MINIO_BUCKET ?? 'photos'
 
@@ -38,15 +37,11 @@ export async function uploadPhoto(
 }
 
 /**
- * Generate a pre-signed URL valid for 15 minutes.
- * Uses MINIO_ENDPOINT (e.g. http://localhost:9000) — reachable from the browser/host.
+ * Returns a proxy URL through the Next.js API route /api/photos.
+ * This avoids exposing MinIO's localhost endpoint to external clients (e.g. iPhone on the same network).
  */
 export async function getPhotoUrl(key: string): Promise<string> {
-  return getSignedUrl(
-    s3,
-    new GetObjectCommand({ Bucket: BUCKET, Key: key }),
-    { expiresIn: 900 },
-  )
+  return `/api/photos?key=${encodeURIComponent(key)}`
 }
 
 /**

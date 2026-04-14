@@ -36,7 +36,9 @@
 |----|----------------|-----|----------|--------|
 | BUG-1 | PROJ-5 (Kleinanzeigen Publishing) | On iPhone Safari, saving Kleinanzeigen credentials fails with "Fehler beim Speichern der Zugangsdaten" | Medium | Fixed |
 
-<!-- Next Available Bug ID: BUG-2 -->
+| BUG-2 | PROJ-3 (Photo Management) | Photos not visible on iPhone Safari — MinIO presigned URLs use localhost which resolves to the phone, not the server | High | Fixed |
+
+<!-- Next Available Bug ID: BUG-3 -->
 
 ## Improvements Backlog
 
