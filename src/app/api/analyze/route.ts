@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
 Antworte NUR mit einem validen JSON-Objekt (kein Markdown, kein Text davor oder danach):
 {
   "title": "Kurzer Titel auf Deutsch, max 60 Zeichen",
-  "description": "Anzeigentext auf Deutsch, 100-300 Wörter, sachlich und ansprechend",
+  "description": "Anzeigentext auf Deutsch, 80-200 Wörter. Schreibe locker und persönlich, als würdest du einem Bekannten schreiben. Beginne mit 'Hey, ich verkaufe [Artikel]...' und beschreibe den Artikel kurz und ehrlich. Schließe IMMER mit dem Satz ab: 'Privatverkauf – keine Garantie oder Rücknahme.'",
   "category": "Eine Kategorie aus: Elektronik, Kleidung & Accessoires, Möbel & Wohnen, Bücher & Medien, Sport & Freizeit, Spielzeug & Kinderbedarf, Haushalt & Küche, Fahrzeuge & Zubehör, Garten & Heimwerk, Sonstiges",
   "condition": "new, like-new, good, fair oder poor",
   "tags": ["3 bis 8 relevante Suchbegriffe auf Deutsch"],
