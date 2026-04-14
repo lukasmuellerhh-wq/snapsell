@@ -17,6 +17,7 @@ export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData()
     const files = formData.getAll('images') as File[]
+    const hints = (formData.get('hints') as string | null)?.trim() || ''
 
     if (files.length === 0) {
       return NextResponse.json({ error: 'No images provided' }, { status: 400 })
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
     )
 
     const response = await client.messages.create({
-      model: 'claude-sonnet-4-6',
+      model: 'claude-haiku-4-5-20251001',
       max_tokens: 1024,
       messages: [
         {
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest) {
             ...imageContent,
             {
               type: 'text',
-              text: `Analysiere diesen Secondhand-Artikel für eine Anzeige auf Kleinanzeigen.de.
+              text: `Analysiere diesen Secondhand-Artikel für eine Anzeige auf Kleinanzeigen.de.${hints ? `\n\nZusätzliche Hinweise vom Verkäufer: ${hints}` : ''}
 Antworte NUR mit einem validen JSON-Objekt (kein Markdown, kein Text davor oder danach):
 {
   "title": "Kurzer Titel auf Deutsch, max 60 Zeichen",
