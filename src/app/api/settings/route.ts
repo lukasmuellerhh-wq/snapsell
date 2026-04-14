@@ -124,31 +124,31 @@ export async function PUT(req: NextRequest) {
     ivToStore = parsed.data.kaIv
   }
 
-  await db`
-    INSERT INTO user_settings (user_id, postcode, city, ka_email, ka_password_encrypted, ka_iv, updated_at)
-    VALUES (
-      ${userId},
-      ${postcode ?? null},
-      ${city ?? null},
-      ${kaEmail ?? null},
-      ${encryptedToStore ?? null},
-      ${ivToStore ?? null},
-      NOW()
-    )
-    ON CONFLICT (user_id) DO UPDATE SET
-      postcode               = EXCLUDED.postcode,
-      city                   = EXCLUDED.city,
-      ka_email               = EXCLUDED.ka_email,
-      ka_password_encrypted  = CASE
-        WHEN ${encryptedToStore ?? null} IS NOT NULL THEN ${encryptedToStore ?? null}
-        ELSE user_settings.ka_password_encrypted
-      END,
-      ka_iv                  = CASE
-        WHEN ${ivToStore ?? null} IS NOT NULL THEN ${ivToStore ?? null}
-        ELSE user_settings.ka_iv
-      END,
-      updated_at             = NOW()
-  `
+  if (encryptedToStore && ivToStore) {
+    // Update all fields including password
+    await db`
+      INSERT INTO user_settings (user_id, postcode, city, ka_email, ka_password_encrypted, ka_iv, updated_at)
+      VALUES (${userId}, ${postcode ?? null}, ${city ?? null}, ${kaEmail ?? null}, ${encryptedToStore}, ${ivToStore}, NOW())
+      ON CONFLICT (user_id) DO UPDATE SET
+        postcode              = EXCLUDED.postcode,
+        city                  = EXCLUDED.city,
+        ka_email              = EXCLUDED.ka_email,
+        ka_password_encrypted = EXCLUDED.ka_password_encrypted,
+        ka_iv                 = EXCLUDED.ka_iv,
+        updated_at            = NOW()
+    `
+  } else {
+    // Update everything except the password (leave existing encrypted value intact)
+    await db`
+      INSERT INTO user_settings (user_id, postcode, city, ka_email, updated_at)
+      VALUES (${userId}, ${postcode ?? null}, ${city ?? null}, ${kaEmail ?? null}, NOW())
+      ON CONFLICT (user_id) DO UPDATE SET
+        postcode   = EXCLUDED.postcode,
+        city       = EXCLUDED.city,
+        ka_email   = EXCLUDED.ka_email,
+        updated_at = NOW()
+    `
+  }
 
   return NextResponse.json({ success: true })
 }
