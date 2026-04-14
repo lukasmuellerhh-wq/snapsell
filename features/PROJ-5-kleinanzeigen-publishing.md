@@ -1,8 +1,8 @@
 # PROJ-5: Kleinanzeigen.de Publishing
 
-## Status: In Progress
+## Status: In Review
 **Created:** 2026-04-11
-**Last Updated:** 2026-04-11
+**Last Updated:** 2026-04-12
 
 ## Dependencies
 - Requires: PROJ-2 (Item Inventory) — item data to publish
@@ -213,7 +213,80 @@ Discarded — never written to disk or logs on the automation service
 - No new packages — uses existing `fetch` for polling
 
 ## QA Test Results
-_To be added by /qa_
+
+**Tested:** 2026-04-12
+**Environment:** localhost:3000, Docker stack running (postgres, minio, redis)
+**Unit tests:** 63 total — 61 passed, 2 intentionally fail (documenting Bug #1 — missing auth)
+**E2E tests (Chromium + Mobile Safari):** 20/20 passed
+
+---
+
+### Acceptance Criteria Results
+
+| # | Criterion | Result | Notes |
+|---|-----------|--------|-------|
+| AC1 | Publish button shown when item has title + description + price | ✅ PASS | Button text "Auf Kleinanzeigen veröffentlichen" or "Zugangsdaten eingeben & veröffentlichen" |
+| AC1 | Publish button disabled when item is incomplete | ✅ PASS | Helper text "Titel, Beschreibung und Preis erforderlich" shown; button disabled |
+| AC2 | Credentials sheet opens on first publish attempt | ✅ PASS | Sheet with #ka-email and #ka-password fields opens |
+| AC2 | Credentials saved and remembered | ✅ PASS | After saving, button changes to "Auf Kleinanzeigen veröffentlichen" |
+| AC5 | Success banner shown with listing URL after job completes | ✅ PASS | "Auf Kleinanzeigen veröffentlicht" with "Anzeige ansehen" link |
+| AC6 | Failure state shown with fallback options when service unavailable | ✅ PASS | "Veröffentlichung fehlgeschlagen" + "Manuell öffnen" + "Erneut versuchen" buttons |
+| AC6 | Retry resets publish state to idle | ✅ PASS | Button returns to "Auf Kleinanzeigen veröffentlichen" |
+| AC8 | Settings page has location fields | ✅ PASS | "Postleitzahl" and "Stadt" labels visible |
+| AC8 | Default location can be saved in settings | ✅ PASS | "Gespeichert" confirmation shown after save |
+
+---
+
+### Security Audit
+
+| Check | Result |
+|---|---|
+| Unauthenticated POST /api/publish/kleinanzeigen | ❌ FAIL — **Bug #1**: No auth check; returns 503 instead of 401 |
+| Unauthenticated GET /api/publish/kleinanzeigen | ❌ FAIL — **Bug #1**: Same issue |
+| Credentials stored in localStorage (not sent to server) | ✅ PASS — credentials never leave the device unencrypted |
+| Kleinanzeigen password encrypted with AES-GCM | ✅ PASS — `encryptPassword` in `src/lib/settings.ts` |
+
+---
+
+### Bugs Found
+
+#### Bug #1 — MEDIUM: /api/publish/kleinanzeigen has no authentication check
+- **Severity:** Medium
+- **Steps to reproduce:**
+  1. Without being logged in, POST to `/api/publish/kleinanzeigen` with any body
+  2. Observe: returns 503 (no KA_AUTOMATION_URL) instead of 401 (unauthorized)
+- **Impact:** Unauthenticated requests reach the auth-required logic; when KA_AUTOMATION_URL is configured, unauthenticated users could trigger automation
+- **Fix needed:** Add `const session = await auth(); if (!session) return 401` at top of both `POST` and `GET` handlers in `src/app/api/publish/kleinanzeigen/route.ts`
+
+#### Bug #2 — MEDIUM: Settings credentials stored in localStorage, not database
+- **Severity:** Medium
+- **Steps to reproduce:**
+  1. Set Kleinanzeigen credentials via PublishSection credentials sheet (saves to localStorage)
+  2. Open a different browser or clear localStorage
+  3. Observe: credentials are gone — not synced across devices
+- **Impact:** Users who use the app on multiple devices must re-enter credentials each time; credentials lost if browser data is cleared
+- **Fix needed:** Save credentials via `/api/settings` endpoint to the database (already used by the Settings page), and unify localStorage + DB credential storage
+
+#### Bug #3 — HIGH: ka-automation microservice not yet implemented
+- **Severity:** High
+- **Steps to reproduce:**
+  1. Configure `KA_AUTOMATION_URL` environment variable
+  2. Attempt to publish an item
+  3. Observe: ka-automation service does not exist; the Playwright bot is not implemented
+- **Impact:** Core publishing functionality does not work — items cannot actually be published to Kleinanzeigen
+- **Fix needed:** Implement the `ka-automation` Playwright bot microservice (planned in the architecture, Dockerfile exists but service is not implemented)
+
+---
+
+### Test Files
+- Unit tests: `src/app/api/publish/kleinanzeigen/publish.test.ts` (7 tests — 5 pass, 2 fail documenting Bug #1)
+- E2E tests: `tests/PROJ-5-kleinanzeigen-publishing.spec.ts` (10 tests × 2 browsers = 20 runs — all pass)
+
+---
+
+### Production-Ready Decision: ❌ NOT APPROVED
+
+Bug #3 (High) blocks deployment — the ka-automation service must be built before real publishing works. Bug #1 (Medium) must be fixed before deployment (auth check missing). Bug #2 (Medium) is recommended to fix but non-blocking for initial deployment.
 
 ## Deployment
 _To be added by /deploy_
