@@ -34,7 +34,7 @@
 
 | ID | Related Feature | Bug | Severity | Status |
 |----|----------------|-----|----------|--------|
-| BUG-1 | PROJ-5 (Kleinanzeigen Publishing) | On iPhone Safari, saving Kleinanzeigen credentials fails with "Fehler beim Speichern der Zugangsdaten" | Medium | Backlog |
+| BUG-1 | PROJ-5 (Kleinanzeigen Publishing) | On iPhone Safari, saving Kleinanzeigen credentials fails with "Fehler beim Speichern der Zugangsdaten" | Medium | Fixed |
 
 <!-- Next Available Bug ID: BUG-2 -->
 

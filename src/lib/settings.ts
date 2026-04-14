@@ -39,15 +39,15 @@ export async function encryptPassword(password: string): Promise<{ encrypted: st
     new TextEncoder().encode(password),
   )
   return {
-    encrypted: btoa(String.fromCharCode(...new Uint8Array(encrypted))),
-    iv: btoa(String.fromCharCode(...iv)),
+    encrypted: btoa(Array.from(new Uint8Array(encrypted), (b) => String.fromCharCode(b)).join('')),
+    iv: btoa(Array.from(iv, (b) => String.fromCharCode(b)).join('')),
   }
 }
 
 export async function decryptPassword(encrypted: string, ivBase64: string): Promise<string> {
   const key = await getKey()
-  const iv = Uint8Array.from(atob(ivBase64), (c) => c.charCodeAt(0))
-  const data = Uint8Array.from(atob(encrypted), (c) => c.charCodeAt(0))
+  const iv = Uint8Array.from(Array.from(atob(ivBase64)), (c) => c.charCodeAt(0))
+  const data = Uint8Array.from(Array.from(atob(encrypted)), (c) => c.charCodeAt(0))
   const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data)
   return new TextDecoder().decode(decrypted)
 }
