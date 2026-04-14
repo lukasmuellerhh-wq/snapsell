@@ -12,7 +12,6 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { toast } from 'sonner'
-import { loadSettings, saveSettings, encryptPassword, decryptPassword } from '@/lib/settings'
 import type { Item } from '@/lib/types'
 import { ExternalLink, Loader2, CheckCircle, AlertCircle, Send } from 'lucide-react'
 
@@ -35,9 +34,13 @@ export function PublishSection({ item, onItemUpdate }: PublishSectionProps) {
   const [hasCredentials, setHasCredentials] = useState(false)
 
   useEffect(() => {
-    const s = loadSettings()
-    setHasCredentials(!!(s.kaEmail && s.kaPasswordEncrypted))
-    setKaEmail(s.kaEmail || '')
+    fetch('/api/settings')
+      .then((r) => r.json())
+      .then((data) => {
+        setKaEmail(data.kaEmail || '')
+        setHasCredentials(!!(data.kaEmail && data.kaPassword))
+      })
+      .catch(() => {/* non-fatal */})
   }, [])
 
   // Poll for job status
@@ -86,9 +89,12 @@ export function PublishSection({ item, onItemUpdate }: PublishSectionProps) {
     if (!kaEmail || !kaPassword) { toast.error('E-Mail und Passwort erforderlich'); return }
     setSavingCreds(true)
     try {
-      const { encrypted, iv } = await encryptPassword(kaPassword)
-      const settings = loadSettings()
-      saveSettings({ ...settings, kaEmail, kaPasswordEncrypted: encrypted, kaIv: iv })
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kaEmail, kaPassword }),
+      })
+      if (!res.ok) throw new Error()
       setHasCredentials(true)
       setCredentialsOpen(false)
       toast.success('Zugangsdaten gespeichert')
@@ -110,12 +116,10 @@ export function PublishSection({ item, onItemUpdate }: PublishSectionProps) {
     setErrorMessage(null)
 
     try {
-      // Get decrypted password
-      const settings = loadSettings()
-      let password = ''
-      if (settings.kaPasswordEncrypted && settings.kaIv) {
-        password = await decryptPassword(settings.kaPasswordEncrypted, settings.kaIv)
-      }
+      // Fetch credentials from server (no client-side crypto required)
+      const settingsRes = await fetch('/api/settings')
+      if (!settingsRes.ok) throw new Error('Could not load credentials')
+      const settings = await settingsRes.json()
 
       const res = await fetch('/api/publish/kleinanzeigen', {
         method: 'POST',
@@ -132,7 +136,7 @@ export function PublishSection({ item, onItemUpdate }: PublishSectionProps) {
             condition: item.condition,
             photoKeys: item.photoKeys,  // server reconstructs full S3 key using userId + itemId
           },
-          credentials: { email: settings.kaEmail, password },
+          credentials: { email: settings.kaEmail, password: settings.kaPassword },
         }),
       })
 
