@@ -45,8 +45,10 @@
 | ID | Related Feature | Improvement | Status |
 |----|----------------|-------------|--------|
 | IMPR-1 | PROJ-1 (AI Item Analysis) | Generate more natural-sounding descriptions — casual tone like "Hey, ich verkaufe xy..." with a fixed closing sentence that this is a private sale (e.g. "Privatverkauf, keine Garantie oder Rücknahme.") | Done |
-| IMPR-2 | PROJ-4 (AI Price Suggestion) | Links to the price analysis sources persist and are shown in the item overview, so the user can revisit comparable listings | Backlog |
+| IMPR-2 | PROJ-4 (AI Price Suggestion) | Links to the price analysis sources persist and are shown in the item overview, so the user can revisit comparable listings | Done |
 | IMPR-3 | PROJ-1 + PROJ-4 (AI Analysis) | Switch AI model to Haiku for both item description generation and price analysis to reduce API costs | Done |
-| IMPR-4 | PROJ-4 (AI Price Suggestion) | Cache price analysis result per item indefinitely — only re-fetch when user explicitly clicks "Refresh" | Backlog |
+| IMPR-4 | PROJ-4 (AI Price Suggestion) | Cache price analysis result per item indefinitely — only re-fetch when user explicitly clicks "Refresh" | Done |
 
-<!-- Next Available ID: IMPR-5 -->
+| IMPR-5 | PROJ-1 (AI Item Analysis) | Generate 3 title options after AI analysis; user picks one with a single tap in the analyze result step. Title remains editable afterwards. | Backlog |
+
+<!-- Next Available ID: IMPR-6 -->

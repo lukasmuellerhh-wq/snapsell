@@ -3,6 +3,22 @@ export type ItemStatus = 'draft' | 'published' | 'sold'
 export type PriceType = 'VB' | 'Festpreis' | 'Zu verschenken'
 export type ShippingOption = 'shipping' | 'pickup' | 'both'
 
+export interface PriceSource {
+  title: string
+  url: string
+  price: number
+}
+
+export interface CachedPriceSuggestion {
+  suggestedPrice: number | null
+  min: number | null
+  max: number | null
+  sourceCount: number
+  rationale: string
+  sources?: PriceSource[]
+  cachedAt: string // ISO timestamp
+}
+
 export interface Item {
   id: string
   title: string
@@ -17,6 +33,7 @@ export interface Item {
   status: ItemStatus
   photoKeys: string[]     // array of photoId UUIDs (MinIO key = userId/itemId/photoId.jpg)
   publishedUrl: string | null
+  priceSuggestion: CachedPriceSuggestion | null
   createdAt: string       // ISO timestamp
   updatedAt: string       // ISO timestamp
   // Optional: populated by GET /api/items (list) and GET /api/items/[id]

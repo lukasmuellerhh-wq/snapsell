@@ -4,23 +4,9 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Sparkles, Loader2, TrendingUp, X, ExternalLink } from 'lucide-react'
+import { Sparkles, Loader2, TrendingUp, X, ExternalLink, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
-
-interface PriceSource {
-  title: string
-  url: string
-  price: number
-}
-
-interface PriceSuggestion {
-  suggestedPrice: number | null
-  min: number | null
-  max: number | null
-  sourceCount: number
-  rationale: string
-  sources?: PriceSource[]
-}
+import type { CachedPriceSuggestion } from '@/lib/types'
 
 interface PriceWidgetProps {
   title: string
@@ -28,11 +14,13 @@ interface PriceWidgetProps {
   condition: string
   price: number | null
   onPriceChange: (price: number | null) => void
+  initialSuggestion?: CachedPriceSuggestion | null
+  onSuggestionChange?: (suggestion: CachedPriceSuggestion | null) => void
 }
 
-export function PriceWidget({ title, category, condition, price, onPriceChange }: PriceWidgetProps) {
+export function PriceWidget({ title, category, condition, price, onPriceChange, initialSuggestion, onSuggestionChange }: PriceWidgetProps) {
   const [loading, setLoading] = useState(false)
-  const [suggestion, setSuggestion] = useState<PriceSuggestion | null>(null)
+  const [suggestion, setSuggestion] = useState<CachedPriceSuggestion | null>(initialSuggestion ?? null)
   const [rawValue, setRawValue] = useState(price !== null ? String(price) : '')
 
   const handleInputChange = (val: string) => {
@@ -44,7 +32,6 @@ export function PriceWidget({ title, category, condition, price, onPriceChange }
   const getSuggestion = async () => {
     if (!title) { toast.error('Bitte zuerst einen Titel eingeben'); return }
     setLoading(true)
-    setSuggestion(null)
     try {
       const res = await fetch('/api/price-suggestion', {
         method: 'POST',
@@ -52,8 +39,10 @@ export function PriceWidget({ title, category, condition, price, onPriceChange }
         body: JSON.stringify({ title, category, condition }),
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const data: PriceSuggestion = await res.json()
-      setSuggestion(data)
+      const data = await res.json()
+      const cached: CachedPriceSuggestion = { ...data, cachedAt: new Date().toISOString() }
+      setSuggestion(cached)
+      onSuggestionChange?.(cached)
     } catch {
       toast.error('Preisvorschlag konnte nicht geladen werden')
     } finally {
@@ -66,7 +55,6 @@ export function PriceWidget({ title, category, condition, price, onPriceChange }
     const val = suggestion.suggestedPrice.toFixed(2)
     setRawValue(val)
     onPriceChange(suggestion.suggestedPrice)
-    setSuggestion(null)
     toast.success(`Preis auf €${val} gesetzt`)
   }
 
@@ -91,9 +79,9 @@ export function PriceWidget({ title, category, condition, price, onPriceChange }
           variant="outline"
           onClick={getSuggestion}
           disabled={loading || !title}
-          title="KI-Preisvorschlag"
+          title={suggestion ? 'Preis aktualisieren' : 'KI-Preisvorschlag'}
         >
-          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : suggestion ? <RefreshCw className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
         </Button>
       </div>
 
@@ -105,7 +93,7 @@ export function PriceWidget({ title, category, condition, price, onPriceChange }
               <TrendingUp className="w-4 h-4 text-primary shrink-0" />
               <span className="text-sm font-medium">Preisvorschlag</span>
             </div>
-            <button onClick={() => setSuggestion(null)} className="text-muted-foreground">
+            <button onClick={() => { setSuggestion(null); onSuggestionChange?.(null) }} className="text-muted-foreground">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -120,6 +108,7 @@ export function PriceWidget({ title, category, condition, price, onPriceChange }
                   <p className="text-xs text-muted-foreground">
                     Spanne: €{(suggestion.min ?? suggestion.suggestedPrice).toFixed(2)} – €{(suggestion.max ?? suggestion.suggestedPrice).toFixed(2)}
                     {suggestion.sourceCount > 0 && ` · ${suggestion.sourceCount} Anzeigen`}
+                    {suggestion.cachedAt && ` · ${new Date(suggestion.cachedAt).toLocaleDateString('de-DE')}`}
                   </p>
                 </div>
               </div>

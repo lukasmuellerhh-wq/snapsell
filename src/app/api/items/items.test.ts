@@ -40,6 +40,7 @@ const FAKE_ROW = {
   status: 'draft',
   photo_keys: [],
   published_url: null,
+  price_suggestion: null,
   created_at: new Date('2026-04-12T00:00:00Z'),
   updated_at: new Date('2026-04-12T00:00:00Z'),
 }

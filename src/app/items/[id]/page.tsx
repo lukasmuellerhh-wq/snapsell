@@ -29,7 +29,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { toast } from 'sonner'
-import { CATEGORIES, CONDITIONS, type Item, type ItemCondition } from '@/lib/types'
+import { CATEGORIES, CONDITIONS, type Item, type ItemCondition, type CachedPriceSuggestion } from '@/lib/types'
 import { PhotoGallery } from '@/components/PhotoGallery'
 import { PriceWidget } from '@/components/PriceWidget'
 import { PublishSection } from '@/components/PublishSection'
@@ -78,6 +78,7 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
   const [price, setPrice] = useState<number | null>(null)
   const [priceType, setPriceType] = useState<'VB' | 'Festpreis' | 'Zu verschenken'>('VB')
   const [shipping, setShipping] = useState<'shipping' | 'pickup' | 'both'>('shipping')
+  const [priceSuggestion, setPriceSuggestion] = useState<CachedPriceSuggestion | null>(null)
   const [photoKeys, setPhotoKeys] = useState<string[]>([])
   const [photoUrls, setPhotoUrls] = useState<string[]>([])
 
@@ -114,6 +115,7 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
         setPrice(data.price)
         setPriceType(data.priceType ?? 'VB')
         setShipping(data.shipping ?? 'shipping')
+        setPriceSuggestion(data.priceSuggestion ?? null)
         setPhotoKeys(data.photoKeys)
         setPhotoUrls(data.photoUrls ?? [])
         setLoading(false)
@@ -128,7 +130,7 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
       const res = await fetch(`/api/items/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: title.trim(), description, category, condition, tags, price, priceType, shipping }),
+        body: JSON.stringify({ title: title.trim(), description, category, condition, tags, price, priceType, shipping, priceSuggestion }),
       })
       if (!res.ok) throw new Error()
       const updated: Item = await res.json()
@@ -462,6 +464,8 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
           condition={condition}
           price={price}
           onPriceChange={setPrice}
+          initialSuggestion={priceSuggestion}
+          onSuggestionChange={setPriceSuggestion}
         />
 
         {/* Price type */}

@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/postgres'
 import { getPhotoUrl, deletePhoto, photoKey } from '@/lib/storage'
-import type { Item, ItemCondition, ItemStatus, PriceType, ShippingOption } from '@/lib/types'
+import type { Item, ItemCondition, ItemStatus, PriceType, ShippingOption, CachedPriceSuggestion } from '@/lib/types'
 
 function mapRow(row: Record<string, unknown>): Item {
   return {
@@ -20,6 +20,7 @@ function mapRow(row: Record<string, unknown>): Item {
     status: row.status as ItemStatus,
     photoKeys: row.photo_keys as string[],
     publishedUrl: row.published_url as string | null,
+    priceSuggestion: (row.price_suggestion as CachedPriceSuggestion | null) ?? null,
     createdAt: (row.created_at as Date).toISOString(),
     updatedAt: (row.updated_at as Date).toISOString(),
   }
@@ -65,6 +66,15 @@ const updateSchema = z.object({
   status: z.enum(['draft', 'published', 'sold']).optional(),
   photoKeys: z.array(z.string()).optional(),
   publishedUrl: z.string().nullable().optional(),
+  priceSuggestion: z.object({
+    suggestedPrice: z.number().nullable(),
+    min: z.number().nullable(),
+    max: z.number().nullable(),
+    sourceCount: z.number(),
+    rationale: z.string(),
+    sources: z.array(z.object({ title: z.string(), url: z.string(), price: z.number() })).optional(),
+    cachedAt: z.string(),
+  }).nullable().optional(),
 })
 
 export async function PUT(req: NextRequest, { params }: Params) {
@@ -96,8 +106,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
       currency     = COALESCE(${data.currency ?? null}, currency),
       status       = COALESCE(${data.status ?? null}::text, status),
       photo_keys   = COALESCE(${data.photoKeys ?? null}, photo_keys),
-      published_url = CASE WHEN ${data.publishedUrl !== undefined} THEN ${data.publishedUrl ?? null} ELSE published_url END,
-      updated_at   = NOW()
+      published_url    = CASE WHEN ${data.publishedUrl !== undefined} THEN ${data.publishedUrl ?? null} ELSE published_url END,
+      price_suggestion = CASE WHEN ${data.priceSuggestion !== undefined} THEN ${data.priceSuggestion ? JSON.stringify(data.priceSuggestion) : null}::jsonb ELSE price_suggestion END,
+      updated_at       = NOW()
     WHERE id = ${id} AND user_id = ${userId}
     RETURNING *
   `

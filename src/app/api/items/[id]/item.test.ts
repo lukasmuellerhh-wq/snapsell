@@ -16,7 +16,8 @@ import { auth } from '@/lib/auth'
 import { db } from '@/lib/postgres'
 
 const mockAuth = auth as ReturnType<typeof vi.fn>
-const mockDb = vi.mocked(db)
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const mockDb = db as any
 
 const FAKE_SESSION = { user: { id: 'user-1', email: 'test@test.com' } }
 const FAKE_ID = 'item-1'
@@ -36,6 +37,7 @@ const FAKE_ROW = {
   status: 'draft',
   photo_keys: [],
   published_url: null,
+  price_suggestion: null,
   created_at: new Date('2026-04-12T00:00:00Z'),
   updated_at: new Date('2026-04-12T00:00:00Z'),
 }
