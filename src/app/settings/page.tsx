@@ -8,7 +8,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { toast } from 'sonner'
-import { encryptPassword, decryptPassword } from '@/lib/settings'
 import { ChevronLeft, MapPin, KeyRound, Eye, EyeOff, Loader2, LogOut } from 'lucide-react'
 
 export default function SettingsPage() {
@@ -29,14 +28,9 @@ export default function SettingsPage() {
         setPostcode(data.postcode ?? '')
         setCity(data.city ?? '')
         setKaEmail(data.kaEmail ?? '')
-        setHasSavedPassword(!!data.kaPasswordEncrypted)
-        if (data.kaPasswordEncrypted && data.kaIv) {
-          try {
-            const pw = await decryptPassword(data.kaPasswordEncrypted, data.kaIv)
-            setKaPassword(pw)
-          } catch {
-            // Ignore decryption errors — key may differ across devices
-          }
+        setHasSavedPassword(!!data.kaPassword)
+        if (data.kaPassword) {
+          setKaPassword(data.kaPassword)
         }
       })
       .catch(() => toast.error('Einstellungen konnten nicht geladen werden'))
@@ -46,19 +40,15 @@ export default function SettingsPage() {
   const handleSave = async () => {
     setSaving(true)
     try {
-      let encrypted: string | undefined
-      let iv: string | undefined
-
-      if (kaPassword && kaPassword !== '••••••••') {
-        const result = await encryptPassword(kaPassword)
-        encrypted = result.encrypted
-        iv = result.iv
-      }
-
       const res = await fetch('/api/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ postcode, city, kaEmail, kaPasswordEncrypted: encrypted, kaIv: iv }),
+        body: JSON.stringify({
+          postcode,
+          city,
+          kaEmail,
+          ...(kaPassword && kaPassword !== '••••••••' ? { kaPassword } : {}),
+        }),
       })
 
       if (!res.ok) throw new Error()
