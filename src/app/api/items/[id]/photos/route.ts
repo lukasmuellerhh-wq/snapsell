@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/postgres'
-import { uploadPhoto, getPhotoUrl, photoKey } from '@/lib/storage'
+import { uploadPhoto, getPhotoUrl, photoKey, ensureBucket } from '@/lib/storage'
 
 type Params = { params: Promise<{ id: string }> }
 
@@ -36,6 +36,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const buffer = Buffer.from(await file.arrayBuffer())
   const photoId = crypto.randomUUID()
 
+  await ensureBucket()
   await uploadPhoto(userId, itemId, photoId, buffer, 'image/jpeg')
 
   // Append photoId to photo_keys

@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3'
+import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand, CreateBucketCommand, HeadBucketCommand } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 
 const BUCKET = process.env.MINIO_BUCKET ?? 'photos'
@@ -12,6 +12,18 @@ export const s3 = new S3Client({
   },
   forcePathStyle: true, // Required for MinIO
 })
+
+// Ensure the bucket exists on startup — safe to call multiple times
+let bucketReady = false
+export async function ensureBucket() {
+  if (bucketReady) return
+  try {
+    await s3.send(new HeadBucketCommand({ Bucket: BUCKET }))
+  } catch {
+    await s3.send(new CreateBucketCommand({ Bucket: BUCKET }))
+  }
+  bucketReady = true
+}
 
 /**
  * Upload a photo buffer to MinIO.

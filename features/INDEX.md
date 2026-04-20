@@ -52,5 +52,6 @@
 | IMPR-4 | PROJ-4 (AI Price Suggestion) | Cache price analysis result per item indefinitely — only re-fetch when user explicitly clicks "Refresh" | Done |
 
 | IMPR-5 | PROJ-1 (AI Item Analysis) | Generate 3 title options after AI analysis; user picks one with a single tap in the analyze result step. Title remains editable afterwards. | Backlog |
+| IMPR-6 | PROJ-1 + PROJ-4 (AI Analysis) | Switch AI model back to Sonnet for both item description generation and price analysis — Haiku quality too low | Done |
 
-<!-- Next Available ID: IMPR-6 -->
+<!-- Next Available ID: IMPR-7 -->

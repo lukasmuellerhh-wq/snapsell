@@ -10,6 +10,7 @@ const credentialsSchema = z.object({
 })
 
 export const { auth, handlers, signIn, signOut } = NextAuth({
+  trustHost: true,
   providers: [
     Credentials({
       async authorize(credentials) {

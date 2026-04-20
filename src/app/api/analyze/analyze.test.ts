@@ -142,13 +142,13 @@ describe('POST /api/analyze', () => {
     expect(imageBlocks).toHaveLength(3)
   })
 
-  it('uses claude-haiku-4-5-20251001 model', async () => {
+  it('uses claude-sonnet-4-6 model', async () => {
     mockCreate.mockResolvedValue({
       content: [{ type: 'text', text: VALID_JSON_RESPONSE }],
     })
     const req = makeRequest([makeJpeg()])
     await POST(req)
-    expect(mockCreate.mock.calls[0][0].model).toBe('claude-haiku-4-5-20251001')
+    expect(mockCreate.mock.calls[0][0].model).toBe('claude-sonnet-4-6')
   })
 
   it('includes seller hints in the Claude prompt when provided', async () => {

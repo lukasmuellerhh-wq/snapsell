@@ -52,7 +52,7 @@ function extractJson(text: string): PriceResult {
 /** Try Claude with live web search (requires web_search feature on the account) */
 async function withWebSearch(searchQuery: string): Promise<PriceResult> {
   const response = await client.messages.create({
-    model: 'claude-haiku-4-5-20251001',
+    model: 'claude-sonnet-4-6',
     max_tokens: 1024,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 } as any],
@@ -76,7 +76,7 @@ Füge bis zu 2 konkrete Anzeigen-Links in "sources" ein. Falls keine Preise gefu
 async function withKnowledgeEstimate(title: string, category: string, condition: string): Promise<PriceResult> {
   const condLabel = CONDITION_LABELS[condition] || condition
   const response = await client.messages.create({
-    model: 'claude-haiku-4-5-20251001',
+    model: 'claude-sonnet-4-6',
     max_tokens: 512,
     messages: [
       {
