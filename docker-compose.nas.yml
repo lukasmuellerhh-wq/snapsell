@@ -2,7 +2,6 @@ services:
 
   next-app:
     image: 127.0.0.1:5050/snapsell-next:latest
-    pull_policy: always
     restart: unless-stopped
     ports:
       - "3000:3000"
@@ -71,7 +70,6 @@ services:
 
   ka-automation:
     image: 127.0.0.1:5050/snapsell-ka:latest
-    pull_policy: always
     restart: unless-stopped
     environment:
       - PORT=4000

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# deploy.sh — Restart the snapsell project on the NAS via Synology DSM API.
-# Images are pulled automatically on start via pull_policy: always in docker-compose.nas.yml.
+# deploy.sh — Update compose file with the current git-hash image tag and restart via Synology DSM API.
+# Each deploy uses a unique tag, forcing Container Manager to pull the new image from the registry.
 # Requires: curl, jq
 # Env vars: NAS_DSM_URL, NAS_USER, NAS_PASS (set in .env)
 
@@ -15,7 +15,18 @@ NAS_DSM_URL="${NAS_DSM_URL:-http://192.168.2.34:5000}"
 NAS_USER="${NAS_USER:-admin}"
 NAS_PASS="${NAS_PASS:?NAS_PASS is required}"
 PROJECT_NAME="${PROJECT_NAME:-snapsell}"
+REGISTRY="${REGISTRY:-192.168.2.34:5050}"
+TAG="$(git -C "${REPO_ROOT}" rev-parse --short HEAD)"
+NAS_COMPOSE="//naslikethis/docker/snapsell/docker-compose.yml"
 BASE="${NAS_DSM_URL}/webapi/entry.cgi"
+
+# Update the image tags in the NAS compose file to the current git hash.
+# This ensures Container Manager always pulls a fresh image (unknown tag = cache miss).
+echo "==> Updating compose file to tag ${TAG}..."
+sed -i \
+  -e "s|127.0.0.1:5050/snapsell-next:[^ ]*|127.0.0.1:5050/snapsell-next:${TAG}|g" \
+  -e "s|127.0.0.1:5050/snapsell-ka:[^ ]*|127.0.0.1:5050/snapsell-ka:${TAG}|g" \
+  "${NAS_COMPOSE}"
 
 echo "==> Authenticating with DSM..."
 SID=$(curl -sf "${BASE}" \
@@ -48,9 +59,9 @@ curl -sf "${BASE}?api=SYNO.Docker.Project&version=1&method=stop&id=%22${PROJECT_
 
 sleep 5
 
-echo "==> Starting project ${PROJECT_NAME} (will pull latest images)..."
+echo "==> Starting project ${PROJECT_NAME} (pulling ${TAG})..."
 curl -sf "${BASE}?api=SYNO.Docker.Project&version=1&method=start&id=%22${PROJECT_ID}%22&_sid=${SID}" \
   | jq -e '.success' > /dev/null
 
 echo ""
-echo "==> Done. App restarting at http://snapsell:1332"
+echo "==> Done. Deployed tag ${TAG} to http://snapsell:1332"
