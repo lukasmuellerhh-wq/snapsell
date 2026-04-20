@@ -206,7 +206,7 @@ export function PublishSection({ item, onItemUpdate }: PublishSectionProps) {
                 <p className="text-xs text-muted-foreground mt-1 font-mono">
                   Job-ID:{' '}
                   <a
-                    href={`http://localhost:4000/jobs/${jobId}/screenshot`}
+                    href={`/api/publish/screenshot?jobId=${jobId}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="underline text-primary"
