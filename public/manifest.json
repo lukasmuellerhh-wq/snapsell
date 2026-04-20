@@ -1,6 +1,6 @@
 {
-  "name": "SnapSell",
-  "short_name": "SnapSell",
+  "name": "Flick",
+  "short_name": "Flick",
   "description": "Secondhand verkaufen mit KI",
   "start_url": "/",
   "display": "standalone",

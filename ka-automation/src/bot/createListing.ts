@@ -139,11 +139,42 @@ async function createListing(page: Page, item: ItemData, localPhotoPaths: string
   await page.getByRole('textbox', { name: 'Titel' }).fill(item.title)
   await screenshot('form-ready')
 
+  // Some categories show radio-button options that must be selected before submitting
+  await selectCategoryRadioIfPresent(page)
+  await screenshot('after-category-select')
+
   // Fill remaining fields
   await fillListingDetails(page, item, localPhotoPaths)
   await screenshot('after-fill-before-submit')
 
   return await submitAndCaptureUrl(page, screenshot)
+}
+
+// ─── Category radio selection ─────────────────────────────────────────────────
+
+// When a catId is passed in the URL, Kleinanzeigen sometimes still renders
+// a radio-button group asking the user to confirm the exact subcategory.
+// We pick the first option (the top suggestion) to unblock form submission.
+async function selectCategoryRadioIfPresent(page: Page): Promise<void> {
+  try {
+    // Radio buttons inside the category section — each rendered as an SVG <circle>
+    // inside a <label>. We look for any unselected radio in the Kategorie block.
+    const categorySection = page.locator('#postad-category, [id*="category"], section').filter({ hasText: 'Kategorie' }).first()
+    const radio = categorySection.locator('input[type="radio"]').first()
+    if (await radio.isVisible({ timeout: 3_000 }).catch(() => false)) {
+      await radio.click()
+      console.log('[bot] selected first category radio option')
+      return
+    }
+    // Fallback: any SVG circle inside a label that follows a "Kategorie" heading
+    const circle = page.locator('label').filter({ hasText: /Elektronik|Mode|Wohnen|Sport|Bücher|Spielzeug|Sonstiges/ }).locator('circle').first()
+    if (await circle.isVisible({ timeout: 2_000 }).catch(() => false)) {
+      await circle.click()
+      console.log('[bot] selected first category radio (circle fallback)')
+    }
+  } catch {
+    console.warn('[bot] category radio selection skipped — not present or already selected')
+  }
 }
 
 // ─── Fill details form ────────────────────────────────────────────────────────

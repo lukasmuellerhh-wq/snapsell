@@ -76,13 +76,13 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4">
+    <div className="min-h-dvh flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm space-y-8">
 
         {/* Logo / headline */}
         <div className="text-center space-y-2">
-          <h1 className="text-3xl font-bold tracking-tight text-primary">SnapSell</h1>
-          <p className="text-sm text-muted-foreground">Erstelle dein Konto</p>
+          <h1 className="text-3xl font-bold tracking-tight">Flick</h1>
+          <p className="text-sm text-muted-foreground">Artikel verkaufen in 2 Minuten</p>
         </div>
 
         {/* Form */}

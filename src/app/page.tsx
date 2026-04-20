@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { ItemCard } from '@/components/ItemCard'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Plus, Search, Settings, Package } from 'lucide-react'
+import { Plus, Search, Settings, Camera } from 'lucide-react'
 import type { Item } from '@/lib/types'
 
 export default function Home() {
@@ -25,11 +25,13 @@ export default function Home() {
   )
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-dvh flex flex-col">
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-border">
+      <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-md border-b border-border">
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
-          <h1 className="text-lg font-bold text-primary tracking-tight">SnapSell</h1>
+          <h1 className="text-xl font-bold tracking-tight">
+            Flick
+          </h1>
           <Link href="/settings">
             <Button variant="ghost" size="icon" aria-label="Einstellungen">
               <Settings className="w-5 h-5" />
@@ -70,11 +72,11 @@ export default function Home() {
           // Empty state
           <div className="text-center py-20">
             <div className="w-20 h-20 rounded-2xl bg-accent flex items-center justify-center mx-auto mb-5">
-              <Package className="w-10 h-10 text-primary" />
+              <Camera className="w-10 h-10 text-primary" />
             </div>
             <h2 className="text-lg font-semibold mb-2">Noch keine Artikel</h2>
             <p className="text-sm text-muted-foreground mb-6 max-w-xs mx-auto">
-              Mach ein Foto von deinem Artikel – die KI erledigt den Rest.
+              Mach ein Foto — die KI schreibt Titel, Beschreibung und Preis.
             </p>
             <Link href="/items/new">
               <Button size="lg" className="rounded-full px-8">
@@ -96,7 +98,7 @@ export default function Home() {
       {/* Floating Add Button (when items exist) */}
       {(filtered.length > 0 || query) && (
         <Link href="/items/new" className="fixed bottom-6 right-6 z-50">
-          <Button size="lg" className="rounded-full w-14 h-14 shadow-lg" aria-label="Artikel hinzufügen">
+          <Button size="lg" className="rounded-full w-14 h-14 shadow-[0_4px_16px_-2px_hsl(243_58%_54%/0.45)]" aria-label="Artikel hinzufügen">
             <Plus className="w-6 h-6" />
           </Button>
         </Link>

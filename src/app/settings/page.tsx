@@ -61,8 +61,8 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-border">
+    <div className="min-h-dvh flex flex-col">
+      <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-md border-b border-border">
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={() => router.back()}>
             <ChevronLeft className="w-5 h-5" />
@@ -75,8 +75,8 @@ export default function SettingsPage() {
 
         {/* Location */}
         <section className="space-y-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground uppercase tracking-wide">
-            <MapPin className="w-4 h-4" />
+          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <MapPin className="w-4 h-4 text-muted-foreground" />
             Standort
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -113,9 +113,17 @@ export default function SettingsPage() {
 
         {/* Kleinanzeigen credentials */}
         <section className="space-y-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground uppercase tracking-wide">
-            <KeyRound className="w-4 h-4" />
-            Kleinanzeigen-Konto
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <KeyRound className="w-4 h-4 text-muted-foreground" />
+              Kleinanzeigen-Konto
+            </div>
+            {hasSavedPassword && (
+              <span className="text-xs text-emerald-600 font-medium flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
+                Gespeichert
+              </span>
+            )}
           </div>
           <div className="space-y-3">
             <div>
@@ -161,8 +169,8 @@ export default function SettingsPage() {
 
         {/* Account */}
         <section className="space-y-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground uppercase tracking-wide">
-            <LogOut className="w-4 h-4" />
+          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <LogOut className="w-4 h-4 text-muted-foreground" />
             Konto
           </div>
           <Button
@@ -176,7 +184,7 @@ export default function SettingsPage() {
         </section>
       </main>
 
-      <div className="fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-md border-t border-border p-4">
+      <div className="fixed bottom-0 left-0 right-0 bg-background/90 backdrop-blur-md border-t border-border p-4">
         <div className="max-w-2xl mx-auto">
           <Button onClick={handleSave} disabled={saving || loading} size="lg" className="w-full rounded-full">
             {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}

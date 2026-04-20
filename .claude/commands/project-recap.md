@@ -1,0 +1,1 @@
+Load the visual-explainer skill: read `.claude/skills/visual-explainer/SKILL.md` in full, then read `.claude/skills/visual-explainer/commands/project-recap.md` in full. Follow all instructions in those files to handle the user's request: $ARGUMENTS

@@ -152,7 +152,7 @@ export function PublishSection({ item, onItemUpdate }: PublishSectionProps) {
   }
 
   const copyFallback = () => {
-    const text = `${item.title}\n\n${item.description}\n\nPreis: €${item.price?.toFixed(2)}`
+    const text = `${item.title}\n\n${item.description}\n\nPreis: €${item.price !== null ? Math.round(item.price) : ''}`
     navigator.clipboard.writeText(text)
     toast.success('Inhalt in Zwischenablage kopiert')
     window.open('https://www.kleinanzeigen.de/anzeige/aufgeben', '_blank')
@@ -203,18 +203,14 @@ export function PublishSection({ item, onItemUpdate }: PublishSectionProps) {
               <p className="text-sm font-medium text-destructive">Veröffentlichung fehlgeschlagen</p>
               {errorMessage && <p className="text-xs text-muted-foreground mt-1">{errorMessage}</p>}
               {jobId && (
-                <p className="text-xs text-muted-foreground mt-1 font-mono">
-                  Job-ID:{' '}
-                  <a
-                    href={`/api/publish/screenshot?jobId=${jobId}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline text-primary"
-                  >
-                    Screenshot ansehen
-                  </a>
-                  {' '}({jobId.slice(0, 8)}…)
-                </p>
+                <a
+                  href={`/api/publish/screenshot?jobId=${jobId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-primary underline mt-1 inline-block"
+                >
+                  Screenshot ansehen
+                </a>
               )}
             </div>
           </div>
@@ -244,7 +240,7 @@ export function PublishSection({ item, onItemUpdate }: PublishSectionProps) {
             size="lg"
           >
             <Send className="w-4 h-4 mr-2" />
-            {hasCredentials ? 'Auf Kleinanzeigen veröffentlichen' : 'Zugangsdaten eingeben & veröffentlichen'}
+            {hasCredentials ? 'Auf Kleinanzeigen veröffentlichen' : 'Zugangsdaten hinterlegen'}
           </Button>
           {!canPublish && (
             <p className="text-xs text-muted-foreground text-center">

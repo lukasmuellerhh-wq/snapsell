@@ -26,6 +26,7 @@ type Step = 'capture' | 'analyzing' | 'review'
 
 interface AnalysisResult {
   title: string
+  titleOptions?: string[]
   description: string
   category: string
   condition: ItemCondition
@@ -66,6 +67,8 @@ export default function NewItemPage() {
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null)
 
   // Review form state
+  const [titleOptions, setTitleOptions] = useState<string[]>([])
+  const [selectedTitleIndex, setSelectedTitleIndex] = useState<number | null>(null)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState('')
@@ -144,7 +147,10 @@ export default function NewItemPage() {
       const data: AnalysisResult = await res.json()
 
       setAnalysisResult(data)
-      setTitle(data.title || '')
+      const opts = (data.titleOptions ?? [data.title]).filter(Boolean) as string[]
+      setTitleOptions(opts)
+      setSelectedTitleIndex(opts.length > 0 ? 0 : null)
+      setTitle(opts[0] ?? data.title ?? '')
       setDescription(data.description || '')
       setCategory(data.category || '')
       setCondition(data.condition || 'good')
@@ -199,9 +205,9 @@ export default function NewItemPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-dvh flex flex-col">
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-border">
+      <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-md border-b border-border">
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={() => router.back()} disabled={step === 'analyzing'}>
             <ChevronLeft className="w-5 h-5" />
@@ -211,6 +217,11 @@ export default function NewItemPage() {
             {step === 'analyzing' && 'Wird analysiert…'}
             {step === 'review' && 'Artikel prüfen & speichern'}
           </h1>
+          <span className="ml-auto text-xs text-muted-foreground">
+            {step === 'capture' && 'Schritt 1 von 3'}
+            {step === 'analyzing' && 'Schritt 2 von 3'}
+            {step === 'review' && 'Schritt 3 von 3'}
+          </span>
         </div>
         <div className="max-w-2xl mx-auto px-4 pb-2">
           <Progress value={step === 'capture' ? 33 : step === 'analyzing' ? 66 : 100} className="h-1" />
@@ -336,6 +347,7 @@ export default function NewItemPage() {
               <p className="text-sm text-muted-foreground max-w-xs">
                 Titel, Beschreibung, Kategorie und Zustand werden automatisch erkannt.
               </p>
+              <p className="text-xs text-muted-foreground/60 mt-2">Dauert etwa 15 Sekunden</p>
             </div>
           </div>
         )}
@@ -360,10 +372,28 @@ export default function NewItemPage() {
             <div className="space-y-4">
               <div>
                 <Label htmlFor="title">Titel <span className="text-destructive">*</span></Label>
+                {titleOptions.length > 1 && (
+                  <div className="flex flex-col gap-2 mt-2 mb-3">
+                    {titleOptions.map((opt, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => { setSelectedTitleIndex(i); setTitle(opt) }}
+                        className={`w-full text-left px-3 py-2.5 rounded-lg border text-sm transition-colors ${
+                          selectedTitleIndex === i
+                            ? 'border-primary bg-primary/5 text-primary font-medium'
+                            : 'border-border bg-background text-foreground hover:border-primary/50 hover:bg-accent'
+                        }`}
+                      >
+                        {opt}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <Input
                   id="title"
                   value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+                  onChange={(e) => { setTitle(e.target.value); setSelectedTitleIndex(null) }}
                   placeholder="z.B. iPhone 13 Pro 256GB Space Grau"
                   maxLength={60}
                   className="mt-1"
@@ -413,7 +443,7 @@ export default function NewItemPage() {
                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag() } }}
                     placeholder="Tag hinzufügen…"
                   />
-                  <Button type="button" variant="outline" onClick={addTag} disabled={tags.length >= 8}>+</Button>
+                  <Button type="button" variant="outline" onClick={addTag} disabled={tags.length >= 8}>Hinzufügen</Button>
                 </div>
                 {tags.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 mt-2">
@@ -441,7 +471,7 @@ export default function NewItemPage() {
 
       {/* Sticky bottom CTA */}
       {step === 'review' && (
-        <div className="fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-md border-t border-border p-4 safe-area-bottom">
+        <div className="fixed bottom-0 left-0 right-0 bg-background/90 backdrop-blur-md border-t border-border p-4 safe-area-bottom">
           <div className="max-w-2xl mx-auto">
             <Button
               onClick={saveItem}

@@ -28,12 +28,18 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { toast } from 'sonner'
 import { CATEGORIES, CONDITIONS, type Item, type ItemCondition, type CachedPriceSuggestion } from '@/lib/types'
 import { PhotoGallery } from '@/components/PhotoGallery'
 import { PriceWidget } from '@/components/PriceWidget'
 import { PublishSection } from '@/components/PublishSection'
-import { ChevronLeft, Trash2, X, Loader2, Sparkles, ImagePlus, Mic, MicOff } from 'lucide-react'
+import { ChevronLeft, Trash2, X, Loader2, Sparkles, ImagePlus, Mic, MicOff, ChevronDown, ChevronUp, MoreVertical } from 'lucide-react'
 
 interface AnalysisResult {
   title: string
@@ -247,7 +253,7 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-dvh flex items-center justify-center">
         <Loader2 className="w-8 h-8 text-primary animate-spin" />
       </div>
     )
@@ -256,20 +262,30 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
   if (!item) return null
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-dvh flex flex-col">
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-border">
+      <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-md border-b border-border">
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
           <Button variant="ghost" size="icon" onClick={() => router.back()}>
             <ChevronLeft className="w-5 h-5" />
           </Button>
           <h1 className="text-base font-semibold truncate max-w-[200px]">{item.title || 'Artikel'}</h1>
           <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive">
-                <Trash2 className="w-5 h-5" />
-              </Button>
-            </AlertDialogTrigger>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon">
+                  <MoreVertical className="w-5 h-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <AlertDialogTrigger asChild>
+                  <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10">
+                    <Trash2 className="w-4 h-4 mr-2" />
+                    Artikel löschen
+                  </DropdownMenuItem>
+                </AlertDialogTrigger>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>Artikel löschen?</AlertDialogTitle>
@@ -308,7 +324,7 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
               <Sparkles className="w-4 h-4 text-primary" />
               KI-Analyse erneut ausführen
             </span>
-            <span className="text-muted-foreground text-xs">{analyzeOpen ? '▲' : '▼'}</span>
+            {analyzeOpen ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
           </button>
 
           {analyzeOpen && (
@@ -441,7 +457,7 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag() } }}
                 placeholder="Tag hinzufügen…"
               />
-              <Button type="button" variant="outline" onClick={addTag} disabled={tags.length >= 8}>+</Button>
+              <Button type="button" variant="outline" onClick={addTag} disabled={tags.length >= 8}>Hinzufügen</Button>
             </div>
             {tags.length > 0 && (
               <div className="flex flex-wrap gap-1.5 mt-2">
@@ -526,7 +542,7 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
       </main>
 
       {/* Save button */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-md border-t border-border p-4">
+      <div className="fixed bottom-0 left-0 right-0 bg-background/90 backdrop-blur-md border-t border-border p-4">
         <div className="max-w-2xl mx-auto">
           <Button onClick={save} disabled={saving || !title.trim()} size="lg" className="w-full rounded-full">
             {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
