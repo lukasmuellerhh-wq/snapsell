@@ -153,4 +153,11 @@ bash scripts/debug.sh --container ka-automation  # raw logs for one container
 - Log lines contain no secrets — only item IDs, event names, durations
 
 ## Deployment
-_To be added by /deploy_
+
+**Deployed:** 2026-04-21
+**URL:** http://flick:3000 (app), http://flick:8888 (Dozzle log viewer)
+
+**Notes:**
+- Port 8888 used for Dozzle (8080 was already in use on the NAS)
+- Dozzle auth uses `users.yml` with bcrypt hash (v8 removed env var auth)
+- Auth credentials: username `admin`, password from `.env`
