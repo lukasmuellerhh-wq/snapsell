@@ -1,6 +1,6 @@
 # PROJ-10: Structured Logging & Debug Access
 
-## Status: In Progress
+## Status: Approved
 **Created:** 2026-04-21
 **Last Updated:** 2026-04-21
 
@@ -119,7 +119,38 @@ bash scripts/debug.sh --container ka-automation  # raw logs for one container
 ---
 
 ## QA Test Results
-_To be added by /qa_
+
+**Date:** 2026-04-21
+**Result: APPROVED** — 1 Medium bug found and fixed during QA.
+
+### Acceptance Criteria
+
+| # | Criterion | Status |
+|---|-----------|--------|
+| 1 | Dozzle running as a container, accessible at http://flick:8080 | ✅ Pass |
+| 2 | Dozzle protected with username + password | ✅ Pass (after BUG-3 fix) |
+| 3 | All 5 app containers visible in Dozzle | ✅ Pass |
+| 4 | App emits structured log lines for key events | ✅ Pass |
+| 5 | Log lines include item ID and event name | ✅ Pass |
+| 6 | `scripts/debug.sh` queries Dozzle API | ✅ Pass |
+| 7 | `debug.sh <item-id>` filters logs for a specific item | ✅ Pass |
+| 8 | `debug.sh --container ka-automation` shows raw logs | ✅ Pass |
+
+### Unit Tests
+- **`src/lib/logger.test.ts`** — 10 tests covering all log levels, field serialization, stack trace separation, empty payload. All pass.
+- Full suite: 75/75 tests pass (`npm test`)
+
+### Bugs Found
+
+| ID | Description | Severity | Status |
+|----|-------------|----------|--------|
+| BUG-3 | Dozzle v8+ (`latest`) drops env var auth — starts unprotected | Medium | Fixed: pinned to `amir20/dozzle:v6` |
+
+### Security Audit
+- Dozzle protected on LAN with basic auth (after BUG-3 fix)
+- Docker socket mounted read-only (`ro`) — no write access
+- No new API routes exposed in the Next.js app
+- Log lines contain no secrets — only item IDs, event names, durations
 
 ## Deployment
 _To be added by /deploy_

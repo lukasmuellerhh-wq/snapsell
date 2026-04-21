@@ -26,7 +26,7 @@
 
 <!-- Add features above this line -->
 
-| PROJ-10 | Structured Logging & Debug Access | In Progress | [PROJ-10-logging-debug-access.md](PROJ-10-logging-debug-access.md) | 2026-04-21 |
+| PROJ-10 | Structured Logging & Debug Access | Approved | [PROJ-10-logging-debug-access.md](PROJ-10-logging-debug-access.md) | 2026-04-21 |
 
 ## Next Available ID: PROJ-11
 
@@ -40,7 +40,9 @@
 
 | BUG-2 | PROJ-3 (Photo Management) | Photos not visible on iPhone Safari — MinIO presigned URLs use localhost which resolves to the phone, not the server | High | Fixed |
 
-<!-- Next Available Bug ID: BUG-3 -->
+| BUG-3 | PROJ-10 (Structured Logging) | Dozzle v8+ (`latest`) no longer supports `DOZZLE_USERNAME`/`DOZZLE_PASSWORD` env vars for `simple` auth — requires `users.yml`. Dozzle would start without authentication, exposing logs on LAN. | Medium | Fixed |
+
+<!-- Next Available Bug ID: BUG-4 -->
 
 ## Improvements Backlog
 
