@@ -82,23 +82,9 @@ for i in $(seq 1 6); do
   [[ "$STATE" == "STOPPED" || "$STATE" == "stopped" || "$STATE" == "" ]] && break
 done
 
-# ── 7. Delete containers (force image pull on next start) ─────────────────────
-echo "==> Deleting containers to force image pull..."
-CONTAINERS=$(curl -sf "${BASE}?api=SYNO.Docker.Container&version=1&method=list&_sid=${SID}" \
-  | jq -r --arg p "${PROJECT_NAME}" \
-    '[.data.containers[] | select(.labels["com.docker.compose.project"] == $p) | .name] | join(",")' 2>/dev/null || echo "")
-
-if [[ -n "$CONTAINERS" && "$CONTAINERS" != "null" && "$CONTAINERS" != "" ]]; then
-  echo "    Deleting: ${CONTAINERS}"
-  NAMES_JSON="$(echo "$CONTAINERS" | jq -Rc '[split(",")[]]')"
-  curl -sf "${BASE}" \
-    --data "api=SYNO.Docker.Container&version=1&method=delete&_sid=${SID}" \
-    --data-urlencode "names=${NAMES_JSON}" \
-    | jq '.success' > /dev/null || echo "    (container delete returned non-success, continuing)"
-  sleep 3
-else
-  echo "    No containers found — already clean."
-fi
+# No explicit container clean needed: git-hash tags ensure the new image tag
+# doesn't exist locally on the NAS, so 'docker compose up' (called by start)
+# is forced to pull fresh images and recreate containers automatically.
 
 # ── 8. Start ──────────────────────────────────────────────────────────────────
 echo "==> Starting project ${PROJECT_NAME} (pulling ${TAG})..."
