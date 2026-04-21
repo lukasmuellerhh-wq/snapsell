@@ -38,6 +38,10 @@ const FAKE_ROW = {
   photo_keys: [],
   published_url: null,
   price_suggestion: null,
+  brand: null,
+  size: null,
+  color: null,
+  vinted_url: null,
   created_at: new Date('2026-04-12T00:00:00Z'),
   updated_at: new Date('2026-04-12T00:00:00Z'),
 }
@@ -121,6 +125,87 @@ describe('PUT /api/items/[id]', () => {
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.title).toBe('Updated')
+  })
+})
+
+// ─── Vinted fields ────────────────────────────────────────────────────────────
+
+describe('GET /api/items/[id] — Vinted fields', () => {
+  it('returns null Vinted fields when not set', async () => {
+    mockAuth.mockResolvedValue(FAKE_SESSION)
+    mockDb.mockImplementation((() => Promise.resolve([FAKE_ROW])) as any)
+    const req = new NextRequest(`http://localhost/api/items/${FAKE_ID}`)
+    const res = await GET(req, PARAMS)
+    const body = await res.json()
+    expect(body.brand).toBeNull()
+    expect(body.size).toBeNull()
+    expect(body.color).toBeNull()
+    expect(body.vintedUrl).toBeNull()
+  })
+
+  it('returns populated Vinted fields when set', async () => {
+    mockAuth.mockResolvedValue(FAKE_SESSION)
+    const rowWithVinted = {
+      ...FAKE_ROW,
+      brand: 'Nike',
+      size: 'M',
+      color: 'Schwarz',
+      vinted_url: 'https://www.vinted.de/items/123',
+    }
+    mockDb.mockImplementation((() => Promise.resolve([rowWithVinted])) as any)
+    const req = new NextRequest(`http://localhost/api/items/${FAKE_ID}`)
+    const res = await GET(req, PARAMS)
+    const body = await res.json()
+    expect(body.brand).toBe('Nike')
+    expect(body.size).toBe('M')
+    expect(body.color).toBe('Schwarz')
+    expect(body.vintedUrl).toBe('https://www.vinted.de/items/123')
+  })
+})
+
+describe('PUT /api/items/[id] — Vinted fields', () => {
+  it('accepts and returns Vinted-specific fields', async () => {
+    mockAuth.mockResolvedValue(FAKE_SESSION)
+    const updatedRow = {
+      ...FAKE_ROW,
+      brand: 'Zara',
+      size: 'S',
+      color: 'Rot',
+      vinted_url: 'https://www.vinted.de/items/456',
+    }
+    let callCount = 0
+    mockDb.mockImplementation((() => {
+      callCount++
+      return Promise.resolve(callCount === 1 ? [FAKE_ROW] : [updatedRow])
+    }) as any)
+    const req = new NextRequest(`http://localhost/api/items/${FAKE_ID}`, {
+      method: 'PUT',
+      body: JSON.stringify({ brand: 'Zara', size: 'S', color: 'Rot', vintedUrl: 'https://www.vinted.de/items/456' }),
+      headers: { 'Content-Type': 'application/json' },
+    })
+    const res = await PUT(req, PARAMS)
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.brand).toBe('Zara')
+    expect(body.size).toBe('S')
+    expect(body.color).toBe('Rot')
+    expect(body.vintedUrl).toBe('https://www.vinted.de/items/456')
+  })
+
+  it('accepts null Vinted fields (clearing them)', async () => {
+    mockAuth.mockResolvedValue(FAKE_SESSION)
+    let callCount = 0
+    mockDb.mockImplementation((() => {
+      callCount++
+      return Promise.resolve(callCount === 1 ? [{ ...FAKE_ROW, brand: 'Nike' }] : [FAKE_ROW])
+    }) as any)
+    const req = new NextRequest(`http://localhost/api/items/${FAKE_ID}`, {
+      method: 'PUT',
+      body: JSON.stringify({ brand: null, vintedUrl: null }),
+      headers: { 'Content-Type': 'application/json' },
+    })
+    const res = await PUT(req, PARAMS)
+    expect(res.status).toBe(200)
   })
 })
 

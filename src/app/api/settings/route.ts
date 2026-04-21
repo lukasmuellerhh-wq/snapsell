@@ -47,6 +47,10 @@ const settingsSchema = z.object({
   kaPassword: z.string().optional(),
   kaPasswordEncrypted: z.string().optional(),
   kaIv: z.string().optional(),
+  // Vinted credentials
+  vintedEmail: z.string().email().optional().or(z.literal('')),
+  vintedPassword: z.string().optional(),
+  vintedDefaultShipping: z.string().optional(),
 })
 
 // ─── GET /api/settings ────────────────────────────────────────────────────────
@@ -58,22 +62,30 @@ export async function GET() {
   }
 
   const rows = await db`
-    SELECT postcode, city, ka_email, ka_password_encrypted, ka_iv
+    SELECT postcode, city,
+           ka_email, ka_password_encrypted, ka_iv,
+           vinted_email, vinted_password_encrypted, vinted_iv, vinted_default_shipping
     FROM user_settings
     WHERE user_id = ${session.user.id}
     LIMIT 1
   `
 
   if (rows.length === 0) {
-    return NextResponse.json({ postcode: '', city: '', kaEmail: '', kaPasswordEncrypted: null, kaIv: null, kaPassword: '' })
+    return NextResponse.json({
+      postcode: '', city: '',
+      kaEmail: '', kaPasswordEncrypted: null, kaIv: null, kaPassword: '',
+      vintedEmail: '', vintedPassword: '', vintedDefaultShipping: '',
+    })
   }
 
   const row = rows[0]
   const enc = row.ka_password_encrypted as string | null
   const iv = row.ka_iv as string | null
-
-  // Try to decrypt server-side (new format). Old client-encrypted values return null → user must re-enter.
   const kaPassword = enc && iv ? (decryptServer(enc, iv) ?? '') : ''
+
+  const vEnc = row.vinted_password_encrypted as string | null
+  const vIv = row.vinted_iv as string | null
+  const vintedPassword = vEnc && vIv ? (decryptServer(vEnc, vIv) ?? '') : ''
 
   return NextResponse.json({
     postcode: row.postcode ?? '',
@@ -82,6 +94,9 @@ export async function GET() {
     kaPasswordEncrypted: enc,
     kaIv: iv,
     kaPassword,
+    vintedEmail: row.vinted_email ?? '',
+    vintedPassword,
+    vintedDefaultShipping: row.vinted_default_shipping ?? '',
   })
 }
 
@@ -105,48 +120,58 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 })
   }
 
-  const { postcode, city, kaEmail } = parsed.data
+  const { postcode, city, kaEmail, vintedEmail, vintedDefaultShipping } = parsed.data
   const userId = session.user.id
 
-  // Determine encrypted password to store:
-  // - If plaintext kaPassword provided → encrypt server-side (new flow, works on any origin)
-  // - If kaPasswordEncrypted/kaIv provided → store as-is (legacy settings page flow)
-  // - If neither → leave existing password unchanged
-  let encryptedToStore: string | undefined
-  let ivToStore: string | undefined
-
+  // KA password: plaintext → encrypt; pre-encrypted → store as-is; absent → leave unchanged
+  let kaEncToStore: string | undefined
+  let kaIvToStore: string | undefined
   if (parsed.data.kaPassword) {
     const result = encryptServer(parsed.data.kaPassword)
-    encryptedToStore = result.encrypted
-    ivToStore = result.iv
+    kaEncToStore = result.encrypted
+    kaIvToStore = result.iv
   } else if (parsed.data.kaPasswordEncrypted && parsed.data.kaIv) {
-    encryptedToStore = parsed.data.kaPasswordEncrypted
-    ivToStore = parsed.data.kaIv
+    kaEncToStore = parsed.data.kaPasswordEncrypted
+    kaIvToStore = parsed.data.kaIv
   }
 
-  if (encryptedToStore && ivToStore) {
-    // Update all fields including password
+  // Vinted password: encrypt if provided
+  let vEncToStore: string | undefined
+  let vIvToStore: string | undefined
+  if (parsed.data.vintedPassword) {
+    const result = encryptServer(parsed.data.vintedPassword)
+    vEncToStore = result.encrypted
+    vIvToStore = result.iv
+  }
+
+  // Upsert base fields (always updated)
+  await db`
+    INSERT INTO user_settings (user_id, postcode, city, ka_email, vinted_email, vinted_default_shipping, updated_at)
+    VALUES (${userId}, ${postcode ?? null}, ${city ?? null}, ${kaEmail ?? null}, ${vintedEmail ?? null}, ${vintedDefaultShipping ?? null}, NOW())
+    ON CONFLICT (user_id) DO UPDATE SET
+      postcode                = EXCLUDED.postcode,
+      city                    = EXCLUDED.city,
+      ka_email                = EXCLUDED.ka_email,
+      vinted_email            = EXCLUDED.vinted_email,
+      vinted_default_shipping = EXCLUDED.vinted_default_shipping,
+      updated_at              = NOW()
+  `
+
+  // Update KA password separately if provided
+  if (kaEncToStore && kaIvToStore) {
     await db`
-      INSERT INTO user_settings (user_id, postcode, city, ka_email, ka_password_encrypted, ka_iv, updated_at)
-      VALUES (${userId}, ${postcode ?? null}, ${city ?? null}, ${kaEmail ?? null}, ${encryptedToStore}, ${ivToStore}, NOW())
-      ON CONFLICT (user_id) DO UPDATE SET
-        postcode              = EXCLUDED.postcode,
-        city                  = EXCLUDED.city,
-        ka_email              = EXCLUDED.ka_email,
-        ka_password_encrypted = EXCLUDED.ka_password_encrypted,
-        ka_iv                 = EXCLUDED.ka_iv,
-        updated_at            = NOW()
+      UPDATE user_settings
+      SET ka_password_encrypted = ${kaEncToStore}, ka_iv = ${kaIvToStore}, updated_at = NOW()
+      WHERE user_id = ${userId}
     `
-  } else {
-    // Update everything except the password (leave existing encrypted value intact)
+  }
+
+  // Update Vinted password separately if provided
+  if (vEncToStore && vIvToStore) {
     await db`
-      INSERT INTO user_settings (user_id, postcode, city, ka_email, updated_at)
-      VALUES (${userId}, ${postcode ?? null}, ${city ?? null}, ${kaEmail ?? null}, NOW())
-      ON CONFLICT (user_id) DO UPDATE SET
-        postcode   = EXCLUDED.postcode,
-        city       = EXCLUDED.city,
-        ka_email   = EXCLUDED.ka_email,
-        updated_at = NOW()
+      UPDATE user_settings
+      SET vinted_password_encrypted = ${vEncToStore}, vinted_iv = ${vIvToStore}, updated_at = NOW()
+      WHERE user_id = ${userId}
     `
   }
 

@@ -22,7 +22,7 @@
 | PROJ-9 | User Authentication & Cloud Backend | Deployed | [PROJ-9-user-auth-cloud-backend.md](PROJ-9-user-auth-cloud-backend.md) | 2026-04-11 |
 | PROJ-6 | Item Status Tracking | Planned | [PROJ-6-item-status-tracking.md](PROJ-6-item-status-tracking.md) | 2026-04-11 |
 | PROJ-7 | eBay Integration | Planned | [PROJ-7-ebay-integration.md](PROJ-7-ebay-integration.md) | 2026-04-11 |
-| PROJ-8 | Vinted Integration | Architected | [PROJ-8-vinted-integration.md](PROJ-8-vinted-integration.md) | 2026-04-11 |
+| PROJ-8 | Vinted Integration | Approved | [PROJ-8-vinted-integration.md](PROJ-8-vinted-integration.md) | 2026-04-11 |
 
 <!-- Add features above this line -->
 
@@ -41,8 +41,11 @@
 | BUG-2 | PROJ-3 (Photo Management) | Photos not visible on iPhone Safari — MinIO presigned URLs use localhost which resolves to the phone, not the server | High | Fixed |
 
 | BUG-3 | PROJ-10 (Structured Logging) | Dozzle v8+ (`latest`) no longer supports `DOZZLE_USERNAME`/`DOZZLE_PASSWORD` env vars for `simple` auth — requires `users.yml`. Dozzle would start without authentication, exposing logs on LAN. | Medium | Fixed |
+| BUG-4 | PROJ-8 (Vinted Integration) | `VintedFieldsSheet` size dropdown: `SelectItem value=""` for section headers conflicts with initial empty state — Radix UI Select may show header text instead of "Größe wählen…" placeholder | Medium | Fixed |
+| BUG-5 | PROJ-8 (Vinted Integration) | `VintedFieldsSheet` stale state on re-open — `useState` only initializes from props once; saved brand/size/color won't reflect in sheet if reopened after first publish | Medium | Fixed |
+| BUG-6 | PROJ-8 (Vinted Integration) | No clipboard/deep-link fallback in Vinted failure state — spec requires same pattern as Kleinanzeigen "Manuell öffnen" option | Low | Backlog |
 
-<!-- Next Available Bug ID: BUG-4 -->
+<!-- Next Available Bug ID: BUG-7 -->
 
 ## Improvements Backlog
 

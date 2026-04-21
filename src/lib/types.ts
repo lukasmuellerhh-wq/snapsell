@@ -39,6 +39,11 @@ export interface Item {
   // Optional: populated by GET /api/items (list) and GET /api/items/[id]
   photoUrls?: string[]    // pre-signed MinIO URLs, parallel to photoKeys
   coverUrl?: string | null
+  // Vinted-specific fields
+  brand?: string | null
+  size?: string | null
+  color?: string | null
+  vintedUrl?: string | null
 }
 
 export type NewItem = Omit<Item, 'id' | 'createdAt' | 'updatedAt' | 'photoUrls' | 'coverUrl'>
@@ -48,7 +53,37 @@ export interface AppSettings {
   city: string
   kaEmail: string
   kaPassword: string
+  vintedEmail?: string
+  vintedPassword?: string
+  vintedDefaultShipping?: string
 }
+
+export const VINTED_FASHION_CATEGORIES: readonly string[] = [
+  'Kleidung & Accessoires',
+]
+
+export const VINTED_COLORS = [
+  'Schwarz', 'Weiß', 'Grau', 'Beige', 'Braun',
+  'Rot', 'Pink', 'Orange', 'Gelb', 'Grün',
+  'Blau', 'Marineblau', 'Lila', 'Silber', 'Gold',
+  'Mehrfarbig', 'Gemustert',
+] as const
+
+export const VINTED_CLOTHING_SIZES = [
+  'XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL',
+  '32', '34', '36', '38', '40', '42', '44', '46', '48', '50', '52',
+] as const
+
+export const VINTED_SHOE_SIZES = [
+  '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47',
+] as const
+
+export const VINTED_SHIPPING_OPTIONS = [
+  { value: 'hermes', label: 'Hermes' },
+  { value: 'dhl', label: 'DHL' },
+  { value: 'dpd', label: 'DPD' },
+  { value: 'gls', label: 'GLS' },
+] as const
 
 export const CATEGORIES = [
   'Elektronik',

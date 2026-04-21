@@ -75,11 +75,77 @@ describe('PUT /api/settings', () => {
     expect(res.status).toBe(200)
   })
 
-  it('returns 400 for invalid email', async () => {
+  it('returns 400 for invalid KA email', async () => {
     mockAuth.mockResolvedValue(authedSession)
 
     const req = makeRequest({ kaEmail: 'not-valid' })
     const res = await PUT(req)
     expect(res.status).toBe(400)
+  })
+
+  it('returns 400 for invalid Vinted email', async () => {
+    mockAuth.mockResolvedValue(authedSession)
+
+    const req = makeRequest({ vintedEmail: 'not-an-email' })
+    const res = await PUT(req)
+    expect(res.status).toBe(400)
+  })
+
+  it('returns 200 with Vinted credentials and default shipping', async () => {
+    mockAuth.mockResolvedValue(authedSession)
+    mockDb.mockResolvedValueOnce([])
+
+    const req = makeRequest({
+      vintedEmail: 'vinted@test.de',
+      vintedPassword: 'secret123',
+      vintedDefaultShipping: 'hermes',
+    })
+    const res = await PUT(req)
+    expect(res.status).toBe(200)
+  })
+
+  it('returns 200 when Vinted email is empty string', async () => {
+    mockAuth.mockResolvedValue(authedSession)
+    mockDb.mockResolvedValueOnce([])
+
+    const req = makeRequest({ vintedEmail: '', vintedDefaultShipping: 'dhl' })
+    const res = await PUT(req)
+    expect(res.status).toBe(200)
+  })
+})
+
+describe('GET /api/settings — Vinted fields', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('returns empty Vinted fields when no settings saved', async () => {
+    mockAuth.mockResolvedValue(authedSession)
+    mockDb.mockResolvedValueOnce([])
+
+    const res = await GET()
+    const data = await res.json()
+    expect(data.vintedEmail).toBe('')
+    expect(data.vintedPassword).toBe('')
+    expect(data.vintedDefaultShipping).toBe('')
+  })
+
+  it('returns Vinted settings without decrypting when no password encrypted', async () => {
+    mockAuth.mockResolvedValue(authedSession)
+    mockDb.mockResolvedValueOnce([{
+      postcode: '10115',
+      city: 'Berlin',
+      ka_email: null,
+      ka_password_encrypted: null,
+      ka_iv: null,
+      vinted_email: 'v@test.de',
+      vinted_password_encrypted: null,
+      vinted_iv: null,
+      vinted_default_shipping: 'dhl',
+    }])
+
+    const res = await GET()
+    const data = await res.json()
+    expect(data.vintedEmail).toBe('v@test.de')
+    expect(data.vintedPassword).toBe('')
+    expect(data.vintedDefaultShipping).toBe('dhl')
   })
 })

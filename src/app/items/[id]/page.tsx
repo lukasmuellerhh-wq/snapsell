@@ -35,10 +35,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { toast } from 'sonner'
-import { CATEGORIES, CONDITIONS, type Item, type ItemCondition, type CachedPriceSuggestion } from '@/lib/types'
+import { CATEGORIES, CONDITIONS, VINTED_FASHION_CATEGORIES, type Item, type ItemCondition, type CachedPriceSuggestion } from '@/lib/types'
 import { PhotoGallery } from '@/components/PhotoGallery'
 import { PriceWidget } from '@/components/PriceWidget'
 import { PublishSection } from '@/components/PublishSection'
+import { VintedPublishSection } from '@/components/VintedPublishSection'
 import { ChevronLeft, Trash2, X, Loader2, Sparkles, ImagePlus, Mic, MicOff, ChevronDown, ChevronUp, MoreVertical } from 'lucide-react'
 
 interface AnalysisResult {
@@ -538,6 +539,17 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
             item={{ ...item, title, description, category, condition, tags, price, priceType, photoKeys }}
             onItemUpdate={(updates) => setItem((prev) => prev ? { ...prev, ...updates } : prev)}
           />
+        )}
+
+        {/* Vinted publish — only shown for fashion categories */}
+        {item && VINTED_FASHION_CATEGORIES.includes(category) && (
+          <>
+            <Separator />
+            <VintedPublishSection
+              item={{ ...item, title, description, category, condition, tags, price, priceType, photoKeys }}
+              onItemUpdate={(updates) => setItem((prev) => prev ? { ...prev, ...updates } : prev)}
+            />
+          </>
         )}
       </main>
 

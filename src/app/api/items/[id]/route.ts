@@ -24,6 +24,10 @@ function mapRow(row: Record<string, unknown>): Item {
     priceSuggestion: (row.price_suggestion as CachedPriceSuggestion | null) ?? null,
     createdAt: (row.created_at as Date).toISOString(),
     updatedAt: (row.updated_at as Date).toISOString(),
+    brand: (row.brand as string | null) ?? null,
+    size: (row.size as string | null) ?? null,
+    color: (row.color as string | null) ?? null,
+    vintedUrl: (row.vinted_url as string | null) ?? null,
   }
 }
 
@@ -67,6 +71,10 @@ const updateSchema = z.object({
   status: z.enum(['draft', 'published', 'sold']).optional(),
   photoKeys: z.array(z.string()).optional(),
   publishedUrl: z.string().nullable().optional(),
+  brand: z.string().nullable().optional(),
+  size: z.string().nullable().optional(),
+  color: z.string().nullable().optional(),
+  vintedUrl: z.string().nullable().optional(),
   priceSuggestion: z.object({
     suggestedPrice: z.number().nullable(),
     min: z.number().nullable(),
@@ -109,6 +117,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
       photo_keys   = COALESCE(${data.photoKeys ?? null}, photo_keys),
       published_url    = CASE WHEN ${data.publishedUrl !== undefined} THEN ${data.publishedUrl ?? null} ELSE published_url END,
       price_suggestion = CASE WHEN ${data.priceSuggestion !== undefined} THEN ${data.priceSuggestion ? JSON.stringify(data.priceSuggestion) : null}::jsonb ELSE price_suggestion END,
+      brand            = CASE WHEN ${data.brand !== undefined} THEN ${data.brand ?? null} ELSE brand END,
+      size             = CASE WHEN ${data.size !== undefined} THEN ${data.size ?? null} ELSE size END,
+      color            = CASE WHEN ${data.color !== undefined} THEN ${data.color ?? null} ELSE color END,
+      vinted_url       = CASE WHEN ${data.vintedUrl !== undefined} THEN ${data.vintedUrl ?? null} ELSE vinted_url END,
       updated_at       = NOW()
     WHERE id = ${id} AND user_id = ${userId}
     RETURNING *

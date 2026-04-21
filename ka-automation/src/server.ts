@@ -3,7 +3,8 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { screenshotDirForJob } from './bot/createListing'
 import { createJob, getJob } from './queue'
-import { CreateJobRequest } from './types'
+import { createVintedJob, getVintedJob } from './vintedQueue'
+import { CreateJobRequest, CreateVintedJobRequest } from './types'
 
 const app = express()
 const PORT = parseInt(process.env.PORT ?? '4000', 10)
@@ -109,6 +110,64 @@ app.get('/jobs/:jobId/screenshot', (req: Request, res: Response): void => {
   res.setHeader('X-Screenshot-Name', file)
   res.setHeader('X-Screenshot-Count', String(files.length))
   res.send(fs.readFileSync(filePath))
+})
+
+// ─── Vinted Routes ───────────────────────────────────────────────────────────
+
+/**
+ * POST /vinted-jobs
+ * Body: { item: VintedItemData, credentials: Credentials, shippingMethod?: string }
+ * Returns: { jobId: string }
+ */
+app.post('/vinted-jobs', (req: Request, res: Response): void => {
+  const body = req.body as Partial<CreateVintedJobRequest>
+
+  if (!body.item || !body.credentials) {
+    res.status(400).json({ error: 'Missing item or credentials in request body' })
+    return
+  }
+
+  const { item, credentials } = body
+
+  if (!item.title || !item.description || item.price === undefined || item.price === null) {
+    res.status(400).json({ error: 'item must have title, description, and price' })
+    return
+  }
+
+  if (!credentials.email || !credentials.password) {
+    res.status(400).json({ error: 'credentials must have email and password' })
+    return
+  }
+
+  const jobId = createVintedJob({
+    item,
+    credentials,
+    shippingMethod: body.shippingMethod,
+  })
+  console.log(`[server] vinted job created: ${jobId}`)
+  res.status(202).json({ jobId })
+})
+
+/**
+ * GET /vinted-jobs/:jobId
+ * Returns: { status, listingUrl?, error? }
+ */
+app.get('/vinted-jobs/:jobId', (req: Request, res: Response): void => {
+  const job = getVintedJob(req.params.jobId)
+
+  if (!job) {
+    res.status(404).json({ error: 'Vinted job not found' })
+    return
+  }
+
+  res.json({
+    jobId: job.jobId,
+    status: job.status,
+    listingUrl: job.result.listingUrl ?? null,
+    error: job.result.error ?? null,
+    createdAt: job.createdAt,
+    updatedAt: job.updatedAt,
+  })
 })
 
 // ─── Start ────────────────────────────────────────────────────────────────────
