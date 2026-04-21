@@ -1,8 +1,8 @@
 # PROJ-8: Vinted Integration
 
-## Status: Planned
+## Status: Architected
 **Created:** 2026-04-11
-**Last Updated:** 2026-04-11
+**Last Updated:** 2026-04-21
 
 ## Dependencies
 - Requires: PROJ-2 (Item Inventory)
@@ -41,7 +41,67 @@
 <!-- Sections below are added by subsequent skills -->
 
 ## Tech Design (Solution Architect)
-_To be added by /architecture_
+
+### Core Decision: Browser Automation (same pattern as Kleinanzeigen)
+Vinted has no public API. We extend the existing `ka-automation` Playwright service and BullMQ job queue — no new infrastructure needed.
+
+### Component Structure
+```
+Item Detail Page
++-- PublishSection (existing — Kleinanzeigen)
++-- VintedPublishSection (new — only visible when category = fashion/shoes/accessories)
+    +-- VintedFieldsSheet (new — bottom sheet shown before publishing)
+    |   +-- Brand (text input or "No Brand")
+    |   +-- Size (dropdown: XS–XXL or numeric shoe sizes)
+    |   +-- Color (dropdown: Vinted color palette ~20 options)
+    |   +-- Condition (pre-filled from AI analysis)
+    +-- Progress indicator (same pattern as Kleinanzeigen)
+    +-- Success state: link to live Vinted listing
+
+Settings Page
++-- Vinted section (new)
+    +-- Email + Password (same pattern as KA credentials)
+    +-- Default shipping method (set once, applies to all listings)
+```
+
+### Data Model
+
+**Item — new optional fields:**
+- `brand` — detected brand or user-entered (e.g. "Nike", "Zara")
+- `size` — clothing/shoe size (e.g. "M", "42")
+- `color` — primary color from Vinted palette
+- `vintedUrl` — link to published Vinted listing
+
+**Settings — new fields:**
+- `vintedEmail` / `vintedPassword` — stored encrypted, same as KA credentials
+- `vintedDefaultShipping` — e.g. "Hermes", "DHL"
+
+**Lookup tables (local, in code):**
+- Vinted color palette (~20 standard colors Vinted accepts)
+- Size schema — clothing (XS–XXL), shoes (36–47)
+- Category mapping — Flick categories → Vinted category IDs
+
+### Tech Decisions
+
+| Decision | Choice | Why |
+|---|---|---|
+| Automation | Extend `ka-automation` | Same Playwright infra, no new service needed |
+| Auth method | Email + password | Vinted has no OAuth for third parties |
+| Job queue | BullMQ (existing) | Already in place, proven |
+| Button visibility | Fashion categories only | Vinted is primarily for fashion |
+| Brand/size confirmation | Manual review before publish | AI detection not reliable enough for these fields |
+
+### New Parts to Build
+
+**Backend:**
+- `ka-automation/src/bot/createVintedListing.ts` — Playwright bot for Vinted
+- `/api/publish/vinted` — API route (start job + poll status)
+- Database migration — add `brand`, `size`, `color`, `vinted_url` columns to items
+
+**Frontend:**
+- `VintedPublishSection.tsx` — mirrors `PublishSection.tsx`
+- `VintedFieldsSheet.tsx` — bottom sheet for brand/size/color review before publish
+- Settings page — add Vinted credentials + default shipping section
 
 ## QA Test Results
 _To be added by /qa_
