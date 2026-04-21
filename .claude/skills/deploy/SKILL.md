@@ -43,20 +43,19 @@ Guide the user through:
 - [ ] Confirm only necessary ports are exposed to the host
 
 ### 3. Deploy
+Make sure all changes are committed, then run:
+
 ```bash
-# Pull latest code on server
-git pull origin main
-
-# Build and start all services
-docker compose up -d --build
-
-# Run pending migrations
-docker compose exec postgres psql -U $POSTGRES_USER -d $POSTGRES_DB \
-  -f /docker-entrypoint-initdb.d/migrations/latest.sql
-
-# Verify all containers are healthy
-docker compose ps
+bash scripts/deploy.sh
 ```
+
+This script handles everything automatically:
+- Builds `snapsell-next` and `snapsell-ka` images tagged with the current git hash
+- Pushes both images to the NAS registry
+- Updates the compose file on the NAS via SMB with the new image tags
+- Stops the project, deletes containers, and starts fresh (forcing image pull)
+
+The app is available at **http://flick:3000** after deploy.
 
 ### 4. Post-Deployment Verification
 - [ ] All containers show healthy status (`docker compose ps`)
