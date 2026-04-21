@@ -23,6 +23,7 @@ export async function POST(req: NextRequest) {
     const formData = await req.formData()
     const files = formData.getAll('images') as File[]
     const hints = (formData.get('hints') as string | null)?.trim() || ''
+    const shipping = (formData.get('shipping') as string | null) ?? 'pickup'
 
     if (files.length === 0) {
       return NextResponse.json({ error: 'No images provided' }, { status: 400 })
@@ -70,7 +71,7 @@ export async function POST(req: NextRequest) {
 Antworte NUR mit einem validen JSON-Objekt (kein Markdown, kein Text davor oder danach):
 {
   "titleOptions": ["Titel-Option 1 auf Deutsch, max 60 Zeichen", "Titel-Option 2 — andere Formulierung, max 60 Zeichen", "Titel-Option 3 — noch eine Variante, max 60 Zeichen"],
-  "description": "Anzeigentext auf Deutsch, 60-120 Wörter. Schreibe locker und direkt, als würdest du einem Bekannten schreiben. Beginne mit 'Hey, ich verkaufe [Artikel]...'. Konzentriere dich auf Fakten: Was ist es, Zustand, relevante Maße oder technische Details. Keine Marketing-Phrasen wie 'perfekt für' oder 'ideal geeignet'. Gliedere in 2-3 kurze Absätze (mit \\n\\n trennen). Schließe IMMER mit dem Satz ab: 'Privatverkauf – keine Garantie oder Rücknahme.'",
+  "description": "Anzeigentext auf Deutsch, 60-120 Wörter. Schreibe locker und direkt, als würdest du einem Bekannten schreiben. Beginne mit 'Hey, ich verkaufe [Artikel]...'. Konzentriere dich auf Fakten: Was ist es, Zustand, relevante Maße oder technische Details. Hebe echte Vorteile des Artikels hervor, wenn sie offensichtlich sind — aber nur konkret und ehrlich, keine leeren Floskeln. Gliedere in 2-3 kurze Absätze (mit \\n\\n trennen).${shipping === 'both' ? ' Erwähne in einem Satz, dass Versand möglich ist, die Versandkosten aber vom Käufer getragen werden.' : ''} Schließe IMMER mit dem Satz ab: 'Privatverkauf – keine Garantie oder Rücknahme.'",
   "category": "Eine Kategorie aus: Elektronik, Kleidung & Accessoires, Möbel & Wohnen, Bücher & Medien, Sport & Freizeit, Spielzeug & Kinderbedarf, Haushalt & Küche, Fahrzeuge & Zubehör, Garten & Heimwerk, Sonstiges",
   "condition": "new, like-new, good, fair oder poor",
   "tags": ["3 bis 8 relevante Suchbegriffe auf Deutsch"],

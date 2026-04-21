@@ -60,7 +60,8 @@ export default function NewItemPage() {
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null)
   const [analysisFailed, setAnalysisFailed] = useState(false)
 
-  // Hints state (capture step)
+  // Capture step state
+  const [shipping, setShipping] = useState<'shipping' | 'pickup' | 'both'>('pickup')
   const [hints, setHints] = useState('')
   const [isRecording, setIsRecording] = useState(false)
   const [hasSpeechSupport, setHasSpeechSupport] = useState(false)
@@ -141,6 +142,7 @@ export default function NewItemPage() {
         formData.append('images', compressed, 'image.jpg')
       }
       if (hints.trim()) formData.append('hints', hints.trim())
+      formData.append('shipping', shipping)
 
       const res = await fetch('/api/analyze', { method: 'POST', body: formData })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -178,7 +180,7 @@ export default function NewItemPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: title.trim(), description, category, condition, tags,
-          price, currency: 'EUR', status: 'draft',
+          price, currency: 'EUR', status: 'draft', shipping,
         }),
       })
       if (!createRes.ok) throw new Error(`Create failed: ${createRes.status}`)
@@ -311,6 +313,34 @@ export default function NewItemPage() {
                   Aufnahme läuft — tippe zum Stoppen auf das Mikrofon-Symbol
                 </p>
               )}
+            </div>
+
+            {/* Shipping */}
+            <div className="space-y-2">
+              <div>
+                <h2 className="text-base font-semibold mb-0.5">Versand</h2>
+                <p className="text-sm text-muted-foreground">Wie soll der Käufer den Artikel bekommen?</p>
+              </div>
+              <div className="flex gap-2">
+                {([
+                  { value: 'pickup', label: 'Abholung' },
+                  { value: 'both', label: 'Beides' },
+                  { value: 'shipping', label: 'Versand' },
+                ] as const).map(({ value, label }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setShipping(value)}
+                    className={`flex-1 py-2 rounded-lg text-sm font-medium border transition-colors ${
+                      shipping === value
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-background text-muted-foreground border-border hover:border-foreground'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* CTAs */}
