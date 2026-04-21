@@ -1,0 +1,5 @@
+users:
+  admin:
+    name: admin
+    password: "$2b$10$90g8CYtiD.0EXMrVRarzwOwzur6pRR3R18B2JCsppcgdFlnapm3mG"
+    email: ""

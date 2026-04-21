@@ -36,6 +36,8 @@ docker push "${REGISTRY}/snapsell-ka:${TAG}"
 # ── 3. Update compose file on NAS via SMB ─────────────────────────────────────
 echo "==> Syncing compose file to NAS and updating tag to ${TAG}..."
 cp "${REPO_ROOT}/docker-compose.nas.yml" "${NAS_COMPOSE}"
+mkdir -p "$(dirname "${NAS_COMPOSE}")/dozzle"
+cp "${REPO_ROOT}/docker/dozzle/users.yml" "$(dirname "${NAS_COMPOSE}")/dozzle/users.yml"
 sed -i \
   -e "s|127.0.0.1:5050/snapsell-next:[^ ]*|127.0.0.1:5050/snapsell-next:${TAG}|g" \
   -e "s|127.0.0.1:5050/snapsell-ka:[^ ]*|127.0.0.1:5050/snapsell-ka:${TAG}|g" \
