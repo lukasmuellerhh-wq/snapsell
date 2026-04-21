@@ -22,7 +22,7 @@
 | PROJ-9 | User Authentication & Cloud Backend | Deployed | [PROJ-9-user-auth-cloud-backend.md](PROJ-9-user-auth-cloud-backend.md) | 2026-04-11 |
 | PROJ-6 | Item Status Tracking | Planned | [PROJ-6-item-status-tracking.md](PROJ-6-item-status-tracking.md) | 2026-04-11 |
 | PROJ-7 | eBay Integration | Planned | [PROJ-7-ebay-integration.md](PROJ-7-ebay-integration.md) | 2026-04-11 |
-| PROJ-8 | Vinted Integration | Approved | [PROJ-8-vinted-integration.md](PROJ-8-vinted-integration.md) | 2026-04-11 |
+| PROJ-8 | Vinted Integration | Deployed | [PROJ-8-vinted-integration.md](PROJ-8-vinted-integration.md) | 2026-04-11 |
 
 <!-- Add features above this line -->
 

@@ -1,6 +1,6 @@
 # PROJ-8: Vinted Integration
 
-## Status: Approved
+## Status: Deployed
 **Created:** 2026-04-11
 **Last Updated:** 2026-04-21
 
@@ -183,4 +183,12 @@ Settings Page
 **READY** — BUG-4 and BUG-5 fixed (2026-04-21). BUG-6 (Low) deferred. No Critical or High bugs remaining.
 
 ## Deployment
-_To be added by /deploy_
+
+**Deployed:** 2026-04-21
+**Tag:** `3572aa0`
+**Production URL:** https://flick:3001
+**Direct port:** http://flick:3010
+
+- Both images (`snapsell-next:3572aa0`, `snapsell-ka:3572aa0`) pushed to NAS registry and deployed via DSM API
+- DB migration `005_vinted_fields.sql` applied via docker psql on port 3020 — all 8 columns confirmed present
+- All containers healthy at deploy time
