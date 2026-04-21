@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { getPhotoUrlInternal, photoKey } from '@/lib/storage'
+import { log } from '@/lib/logger'
 
 /**
  * Kleinanzeigen Publishing API
@@ -58,6 +59,9 @@ export async function POST(req: NextRequest) {
     delete item.photoKeys
   }
 
+  const itemId = (item as Record<string, unknown> | undefined)?.id as string | undefined
+  log('publish.started', { itemId, userId })
+
   try {
     const res = await fetch(`${KA_SERVICE_URL}/jobs`, {
       method: 'POST',
@@ -68,13 +72,16 @@ export async function POST(req: NextRequest) {
 
     if (!res.ok) {
       const error = await res.text()
+      log('publish.failed', { itemId, userId, error }, 'error')
       return NextResponse.json({ error: `Automation service error: ${error}` }, { status: res.status })
     }
 
     const data = await res.json()
+    log('publish.queued', { itemId, userId, jobId: data.jobId })
     return NextResponse.json(data)
   } catch (err) {
-    console.error('[/api/publish/kleinanzeigen POST]', err)
+    const error = err instanceof Error ? err.message : String(err)
+    log('publish.failed', { itemId, userId, error }, 'error')
     return NextResponse.json(
       { error: 'Could not reach automation service', fallback: true },
       { status: 503 },

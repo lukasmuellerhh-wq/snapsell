@@ -26,7 +26,7 @@
 
 <!-- Add features above this line -->
 
-| PROJ-10 | Structured Logging & Debug Access | Architected | [PROJ-10-logging-debug-access.md](PROJ-10-logging-debug-access.md) | 2026-04-21 |
+| PROJ-10 | Structured Logging & Debug Access | In Progress | [PROJ-10-logging-debug-access.md](PROJ-10-logging-debug-access.md) | 2026-04-21 |
 
 ## Next Available ID: PROJ-11
 

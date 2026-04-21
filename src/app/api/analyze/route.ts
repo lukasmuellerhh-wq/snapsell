@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Anthropic from '@anthropic-ai/sdk'
 import { auth } from '@/lib/auth'
+import { log } from '@/lib/logger'
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
 
@@ -13,6 +14,10 @@ export async function POST(req: NextRequest) {
   if (!process.env.ANTHROPIC_API_KEY) {
     return NextResponse.json({ error: 'ANTHROPIC_API_KEY not configured' }, { status: 503 })
   }
+
+  const userId = session.user?.id as string
+  const start = Date.now()
+  log('analyze.called', { userId })
 
   try {
     const formData = await req.formData()
@@ -89,9 +94,12 @@ Antworte NUR mit einem validen JSON-Objekt (kein Markdown, kein Text davor oder 
     }
     data.title = data.titleOptions[0]
 
+    log('analyze.done', { userId, duration: Date.now() - start, confidence: data.confidence })
     return NextResponse.json(data)
   } catch (err) {
-    console.error('[/api/analyze]', err)
+    const error = err instanceof Error ? err.message : String(err)
+    const stack = err instanceof Error ? err.stack : undefined
+    log('analyze.failed', { userId, duration: Date.now() - start, error, stack }, 'error')
     if (err instanceof SyntaxError) {
       return NextResponse.json({ error: 'Failed to parse AI response as JSON' }, { status: 422 })
     }

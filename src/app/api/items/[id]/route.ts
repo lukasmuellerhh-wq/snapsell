@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/postgres'
 import { getPhotoUrl, deletePhoto, photoKey } from '@/lib/storage'
+import { log } from '@/lib/logger'
 import type { Item, ItemCondition, ItemStatus, PriceType, ShippingOption, CachedPriceSuggestion } from '@/lib/types'
 
 function mapRow(row: Record<string, unknown>): Item {
@@ -113,6 +114,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     RETURNING *
   `
 
+  log('item.saved', { itemId: id, userId })
   return NextResponse.json(mapRow(rows[0]))
 }
 
@@ -137,5 +139,6 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
 
   await db`DELETE FROM items WHERE id = ${id} AND user_id = ${userId}`
 
+  log('item.deleted', { itemId: id, userId })
   return new NextResponse(null, { status: 204 })
 }
