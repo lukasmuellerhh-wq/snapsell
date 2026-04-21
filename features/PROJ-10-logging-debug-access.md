@@ -5,25 +5,26 @@
 **Last Updated:** 2026-04-21
 
 ## Goal
-Give Claude reliable access to logs from all services so errors can be diagnosed and reproduced without manual copy-paste from the user. Also capture structured user-action events (what the user did, in what order) so errors can be reproduced programmatically.
+Give Claude reliable access to logs from all services so errors can be diagnosed and reproduced without manual copy-paste from the user. The app writes structured events to stdout; Dozzle collects everything centrally.
 
 ## Scope (Phase 1 — Simple)
 - Dozzle for centralized Docker log viewing across all containers
-- Structured `app_logs` table for semantic user-action events
-- `scripts/debug.sh` for Claude to pull logs during a debugging session
+- Structured `console.log` events in key API routes (stdout only — no DB)
+- `scripts/debug.sh` for Claude to pull and filter logs during a debugging session
 
 ## Out of Scope (Phase 2 — Complex)
 - Automated fix verification / replay testing
 - Log-based alerting or notifications
 
 ## Acceptance Criteria
-- [ ] Dozzle running as a container, accessible in the browser
+- [ ] Dozzle running as a container, accessible in the browser at http://flick:8080
 - [ ] Dozzle protected with username + password
 - [ ] All 5 app containers visible in Dozzle (next-app, ka-automation, postgres, minio, redis)
-- [ ] App logs key user actions to `app_logs` table: publish started/done/failed, AI analysis called, item saved/deleted, errors with stack traces
-- [ ] `GET /api/logs` returns recent `app_logs` entries, protected by a secret token
-- [ ] `scripts/debug.sh` fetches and formats logs from both Dozzle and `/api/logs` for Claude to read
-- [ ] `debug.sh <item-id>` filters logs for a specific item
+- [ ] App emits structured log lines to stdout for key events: publish started/done/failed, AI analysis called/done/failed, item saved/deleted, unhandled errors with stack traces
+- [ ] Log lines include item ID and event name so they can be grepped
+- [ ] `scripts/debug.sh` queries Dozzle API and formats output for Claude
+- [ ] `debug.sh <item-id>` filters logs for a specific item across all containers
+- [ ] `debug.sh --container ka-automation` shows raw logs for one container
 
 ---
 
@@ -31,97 +32,88 @@ Give Claude reliable access to logs from all services so errors can be diagnosed
 
 ### Overview
 
-Two complementary log sources:
+The app follows the [12-factor app](https://12factor.net/logs) logging principle: write to stdout, let infrastructure handle collection. Dozzle is that infrastructure.
 
 ```
-All Docker containers
-+-- stdout/stderr → Dozzle (new container)
-                    +-- Browser UI at http://flick:8080
-                    +-- REST API for Claude
+All Docker containers (stdout/stderr)
++-- next-app        → structured JSON log lines
++-- ka-automation   → Playwright + job queue logs
++-- postgres        → query errors, connection issues
++-- minio           → storage errors
++-- redis           → queue errors
+         ↓
+      Dozzle (new container)
+         +-- Browser UI:  http://flick:8080
+         +-- REST API:    http://flick:8080/api/logs/...  ← Claude queries this
 
-Next.js app (structured events)
-+-- Key API routes → app_logs table (PostgreSQL)
-                    +-- /api/logs endpoint (token-protected)
-
-scripts/debug.sh (local, run by Claude)
-+-- Queries Dozzle API → raw container logs
-+-- Queries /api/logs  → structured user-action events
-+-- Outputs formatted, readable summary
+scripts/debug.sh (runs locally on dev machine)
++-- Calls Dozzle REST API
++-- Greps for item ID or error level
++-- Prints formatted, readable summary
 ```
 
 ### Component Structure
 
-No UI changes to the app. Everything is backend + infrastructure.
+No database changes. No new API routes in the app.
 
 ```
 docker-compose.nas.yml
 +-- dozzle (new container)
-    +-- Mounts Docker socket (read-only)
+    +-- Mounts /var/run/docker.sock (read-only)
     +-- Port 8080
-    +-- Basic auth (username + password from .env)
+    +-- Basic auth via DOZZLE_USERNAME / DOZZLE_PASSWORD
 
-PostgreSQL
-+-- app_logs table (new)
+Next.js API routes (log calls added — stdout only)
++-- POST /api/publish/kleinanzeigen → console.log publish.started / publish.done / publish.failed
++-- POST /api/analyze               → console.log analyze.called / analyze.done / analyze.failed
++-- PUT  /api/items/[id]            → console.log item.saved
++-- DELETE /api/items/[id]          → console.log item.deleted
++-- Unhandled errors                → console.error with stack trace + item ID
 
-Next.js API routes (instrumented)
-+-- POST /api/publish/kleinanzeigen → log job.queued, job.done, job.failed
-+-- POST /api/analyze               → log analyze.called, analyze.done, analyze.failed
-+-- PUT  /api/items/[id]            → log item.saved
-+-- DELETE /api/items/[id]          → log item.deleted
-+-- Any unhandled error             → log error with stack trace
-
-/api/logs (new, token-protected)
-+-- GET ?level=error&item_id=X&limit=50
+ka-automation
++-- Already logs [bot] prefixed lines — no changes needed
 ```
 
-### Data Model
+### Log Line Format
 
-**New `app_logs` table:**
+All structured log lines follow the same pattern so `debug.sh` can parse them:
+
 ```
-Each entry has:
-- id         — unique ID
-- user_id    — who triggered it (nullable)
-- item_id    — which item (nullable)
-- event      — e.g. "publish.started", "analyze.failed", "item.saved"
-- level      — "info", "warn", "error"
-- payload    — JSON: job ID, error message, stack trace, duration ms
-- created_at — timestamp
-
-Auto-purged: entries older than 30 days deleted on insert
+[event] publish.started itemId=abc123 jobId=xyz price=25
+[event] publish.failed  itemId=abc123 jobId=xyz error="category not selected"
+[event] analyze.done    itemId=abc123 duration=1842ms
+[error] unhandled       itemId=abc123 error="..." stack="..."
 ```
 
 ### Tech Decisions
 
 | Decision | Choice | Why |
 |---|---|---|
-| Central log viewer | Dozzle | 1 container, ~20MB RAM, zero config, covers all services |
-| Structured events | PostgreSQL table | Already there, queryable by item ID |
-| Log API auth | Secret token (`LOG_TOKEN` in .env) | Claude calls from outside the app — no user session |
-| Log writes | Fire-and-forget | Must never slow down or break the main request |
+| Log collection | Dozzle | 1 container, ~20MB RAM, zero config, REST API, covers all services |
+| Log storage | Stdout only (no DB table) | 12-factor standard — app doesn't know where logs go |
+| Structured format | Plain `console.log` with prefixes | No extra packages, parseable by grep and Dozzle |
 | Dozzle auth | Built-in basic auth | Keeps logs private on the LAN |
+| No `/api/logs` endpoint | Removed | Dozzle's own API replaces it — no coupling to the app |
 
 ### New Files
 
 **Infrastructure:**
 - `docker-compose.nas.yml` — add `dozzle` service
-- `docker/postgres/migrations/005_add_logs.sql` — `app_logs` table
 
-**Backend:**
-- `src/app/api/logs/route.ts` — GET endpoint, token-protected
-- `src/lib/logger.ts` — `logEvent(event, payload)` helper used across API routes
+**App instrumentation:**
+- `src/lib/logger.ts` — thin `log(event, payload)` helper that writes formatted lines to stdout
 
 **Scripts:**
-- `scripts/debug.sh` — fetches + formats logs for Claude
+- `scripts/debug.sh` — queries Dozzle API, filters and formats for Claude
 
 ### New Environment Variables
-- `LOG_TOKEN` — secret token to protect `/api/logs` (add to `.env` and `.env.local.example`)
-- `DOZZLE_USERNAME` / `DOZZLE_PASSWORD` — Dozzle basic auth credentials
+- `DOZZLE_USERNAME` / `DOZZLE_PASSWORD` — Dozzle basic auth (add to `.env` and `.env.local.example`)
 
 ### `scripts/debug.sh` usage
 ```
-bash scripts/debug.sh              # last 50 errors across all sources
-bash scripts/debug.sh <item-id>    # all events for a specific item
-bash scripts/debug.sh --container ka-automation  # raw Dozzle logs for one container
+bash scripts/debug.sh                        # last 50 error lines across all containers
+bash scripts/debug.sh <item-id>              # all [event] lines for a specific item
+bash scripts/debug.sh --container ka-automation  # raw logs for one container
 ```
 
 ---
