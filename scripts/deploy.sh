@@ -34,12 +34,13 @@ echo "==> Pushing snapsell-ka:${TAG}..."
 docker push "${REGISTRY}/snapsell-ka:${TAG}"
 
 # ── 3. Update compose file on NAS via SMB ─────────────────────────────────────
-echo "==> Updating compose file on NAS to tag ${TAG}..."
+echo "==> Syncing compose file to NAS and updating tag to ${TAG}..."
+cp "${REPO_ROOT}/docker-compose.nas.yml" "${NAS_COMPOSE}"
 sed -i \
   -e "s|127.0.0.1:5050/snapsell-next:[^ ]*|127.0.0.1:5050/snapsell-next:${TAG}|g" \
   -e "s|127.0.0.1:5050/snapsell-ka:[^ ]*|127.0.0.1:5050/snapsell-ka:${TAG}|g" \
   "${NAS_COMPOSE}"
-echo "    Image tags updated to ${TAG}"
+echo "    Compose file synced and image tags updated to ${TAG}"
 
 # ── 4. Authenticate with DSM ──────────────────────────────────────────────────
 echo "==> Authenticating with DSM..."
