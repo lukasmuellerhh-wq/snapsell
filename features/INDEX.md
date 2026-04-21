@@ -26,7 +26,9 @@
 
 <!-- Add features above this line -->
 
-## Next Available ID: PROJ-10
+| PROJ-10 | Structured Logging & Debug Access | Architected | [PROJ-10-logging-debug-access.md](PROJ-10-logging-debug-access.md) | 2026-04-21 |
+
+## Next Available ID: PROJ-11
 
 ## Bug Backlog
 
