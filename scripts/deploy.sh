@@ -88,8 +88,17 @@ done
 
 # ── 8. Start ──────────────────────────────────────────────────────────────────
 echo "==> Building project ${PROJECT_NAME} (pulling ${TAG})..."
-curl -sf "${BASE}?api=SYNO.Docker.Project&version=1&method=build&id=%22${PROJECT_ID}%22&_sid=${SID}" \
-  | jq -e '.success' > /dev/null
+BUILD_RESP=$(curl -sf "${BASE}?api=SYNO.Docker.Project&version=1&method=build&id=%22${PROJECT_ID}%22&_sid=${SID}")
+echo "$BUILD_RESP" | jq -r '.data.log // "no log"'
+
+echo "==> Waiting for project to be running..."
+for i in $(seq 1 12); do
+  sleep 5
+  STATE=$(curl -sf "${BASE}?api=SYNO.Docker.Project&version=1&method=list&_sid=${SID}" \
+    | jq -r --arg n "$PROJECT_NAME" '.data | to_entries[] | select(.value.name == $n) | .value.status // "unknown"')
+  echo "    status: ${STATE}"
+  [[ "$STATE" == "RUNNING" || "$STATE" == "running" ]] && break
+done
 
 echo ""
 echo "==> Done. Deployed tag ${TAG} to http://flick:3000"
