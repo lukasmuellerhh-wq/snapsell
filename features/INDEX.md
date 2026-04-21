@@ -54,4 +54,6 @@
 | IMPR-5 | PROJ-1 (AI Item Analysis) | Generate 3 title options after AI analysis; user picks one with a single tap in the analyze result step. Title remains editable afterwards. | Done |
 | IMPR-6 | PROJ-1 + PROJ-4 (AI Analysis) | Switch AI model back to Sonnet for both item description generation and price analysis — Haiku quality too low | Done |
 
-<!-- Next Available ID: IMPR-7 -->
+| IMPR-7 | PROJ-1 (AI Item Analysis) | Shorter, fact-focused descriptions in 2–3 paragraphs — no marketing phrases like "perfect for", no filler text | Done |
+
+<!-- Next Available ID: IMPR-8 -->
