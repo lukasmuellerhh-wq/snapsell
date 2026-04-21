@@ -225,6 +225,16 @@ export function VintedPublishSection({ item, onItemUpdate }: VintedPublishSectio
             <div className="min-w-0">
               <p className="text-sm font-medium text-destructive">Veröffentlichung fehlgeschlagen</p>
               {errorMessage && <p className="text-xs text-muted-foreground mt-1">{errorMessage}</p>}
+              {jobId && (
+                <a
+                  href={`/api/publish/screenshot?jobId=${jobId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-primary underline mt-1 inline-block"
+                >
+                  Screenshot ansehen
+                </a>
+              )}
             </div>
           </div>
           <Button size="sm" variant="outline" onClick={() => setStatus('idle')} className="w-full">
