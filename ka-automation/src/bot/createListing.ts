@@ -155,25 +155,63 @@ async function createListing(page: Page, item: ItemData, localPhotoPaths: string
 // When a catId is passed in the URL, Kleinanzeigen sometimes still renders
 // a radio-button group asking the user to confirm the exact subcategory.
 // We pick the first option (the top suggestion) to unblock form submission.
+//
+// The radios use name="catId" but are visually hidden (opacity:0 / clip).
+// Playwright's click() won't reach them — we use JS dispatchEvent instead.
 async function selectCategoryRadioIfPresent(page: Page): Promise<void> {
   try {
-    // Radio buttons inside the category section — each rendered as an SVG <circle>
-    // inside a <label>. We look for any unselected radio in the Kategorie block.
-    const categorySection = page.locator('#postad-category, [id*="category"], section').filter({ hasText: 'Kategorie' }).first()
-    const radio = categorySection.locator('input[type="radio"]').first()
-    if (await radio.isVisible({ timeout: 3_000 }).catch(() => false)) {
-      await radio.click()
-      console.log('[bot] selected first category radio option')
+    // Wait briefly for the form to settle before checking
+    await page.waitForTimeout(500)
+
+    // Strategy 1: input[type="radio"][name="catId"] — KA's category radio group
+    const catRadio = page.locator('input[type="radio"][name="catId"]').first()
+    if (await catRadio.count().then(n => n > 0).catch(() => false)) {
+      const checked = await catRadio.isChecked().catch(() => false)
+      if (!checked) {
+        // Use JS click — these inputs are visually hidden so Playwright's click() fails
+        await catRadio.evaluate((el) => {
+          (el as any).click()
+          el.dispatchEvent(new Event('change', { bubbles: true }))
+        })
+        console.log('[bot] selected first category radio (name=catId)')
+        await page.waitForTimeout(300)
+        return
+      }
+      console.log('[bot] category radio already checked — skipping')
       return
     }
-    // Fallback: any SVG circle inside a label that follows a "Kategorie" heading
-    const circle = page.locator('label').filter({ hasText: /Elektronik|Mode|Wohnen|Sport|Bücher|Spielzeug|Sonstiges/ }).locator('circle').first()
-    if (await circle.isVisible({ timeout: 2_000 }).catch(() => false)) {
-      await circle.click()
-      console.log('[bot] selected first category radio (circle fallback)')
+
+    // Strategy 2: any input[type="radio"] that is NOT in the Gebot/Gesuch row
+    // (the offer/search toggle also uses radios, so skip those)
+    const allRadios = page.locator('input[type="radio"]')
+    const count = await allRadios.count()
+    for (let i = 0; i < count; i++) {
+      const radio = allRadios.nth(i)
+      const name = await radio.getAttribute('name').catch(() => '')
+      if (name === 'adType' || name === 'type') continue // skip offer/search toggle
+      const checked = await radio.isChecked().catch(() => false)
+      if (!checked) {
+        await radio.evaluate((el) => {
+          (el as any).click()
+          el.dispatchEvent(new Event('change', { bubbles: true }))
+        })
+        console.log(`[bot] selected unchecked radio (name=${name}, strategy 2)`)
+        await page.waitForTimeout(300)
+        return
+      }
     }
-  } catch {
-    console.warn('[bot] category radio selection skipped — not present or already selected')
+
+    // Strategy 3: click the label text matching a known category breadcrumb
+    const categoryLabel = page.locator('label').filter({ hasText: /→/ }).first()
+    if (await categoryLabel.isVisible({ timeout: 2_000 }).catch(() => false)) {
+      await categoryLabel.click()
+      console.log('[bot] clicked category label (strategy 3)')
+      return
+    }
+
+    console.log('[bot] no unselected category radio found — form may not require one')
+  } catch (err) {
+    console.warn('[bot] category radio selection error:', err)
   }
 }
 
