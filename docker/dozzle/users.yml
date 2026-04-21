@@ -1,5 +1,6 @@
 users:
   admin:
     name: admin
-    password: "$2b$10$90g8CYtiD.0EXMrVRarzwOwzur6pRR3R18B2JCsppcgdFlnapm3mG"
+    password: '$2a$10$ADlY0.Ozbv.xRkiGYBVtuuQ4K0BFwC1MK9M.1HEtCXc2TtvTWeE9O'
     email: ""
+    roles: admin
