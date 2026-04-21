@@ -87,8 +87,8 @@ done
 # is forced to pull fresh images and recreate containers automatically.
 
 # ── 8. Start ──────────────────────────────────────────────────────────────────
-echo "==> Starting project ${PROJECT_NAME} (pulling ${TAG})..."
-curl -sf "${BASE}?api=SYNO.Docker.Project&version=1&method=start&id=%22${PROJECT_ID}%22&_sid=${SID}" \
+echo "==> Building project ${PROJECT_NAME} (pulling ${TAG})..."
+curl -sf "${BASE}?api=SYNO.Docker.Project&version=1&method=build&id=%22${PROJECT_ID}%22&_sid=${SID}" \
   | jq -e '.success' > /dev/null
 
 echo ""
