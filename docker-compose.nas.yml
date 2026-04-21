@@ -88,11 +88,8 @@ services:
     restart: unless-stopped
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
-      - ./dozzle/users.yml:/data/users.yml:ro
     ports:
       - "8080:8080"
-    environment:
-      DOZZLE_AUTH_PROVIDER: simple
 
 volumes:
   postgres_data:

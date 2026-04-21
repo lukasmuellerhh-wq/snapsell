@@ -82,7 +82,7 @@ for i in $(seq 1 6); do
   STATE=$(curl -sf "${BASE}?api=SYNO.Docker.Project&version=1&method=list&_sid=${SID}" \
     | jq -r --arg n "$PROJECT_NAME" '.data | to_entries[] | select(.value.name == $n) | .value.status // "unknown"')
   echo "    status: ${STATE}"
-  [[ "$STATE" == "STOPPED" || "$STATE" == "stopped" || "$STATE" == "" ]] && break
+  [[ "$STATE" == "STOPPED" || "$STATE" == "stopped" || "$STATE" == "" || "$STATE" == "BUILD_FAILED" ]] && break
 done
 
 # No explicit container clean needed: git-hash tags ensure the new image tag
