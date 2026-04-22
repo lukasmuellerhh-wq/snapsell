@@ -60,6 +60,7 @@ export interface AppSettings {
 
 export const VINTED_FASHION_CATEGORIES: readonly string[] = [
   'Kleidung & Accessoires',
+  'Spielzeug & Kinderbedarf',
 ]
 
 export const VINTED_COLORS = [

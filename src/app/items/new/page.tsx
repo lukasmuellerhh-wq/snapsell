@@ -31,6 +31,9 @@ interface AnalysisResult {
   category: string
   condition: ItemCondition
   tags: string[]
+  brand?: string | null
+  size?: string | null
+  color?: string | null
 }
 
 // Minimal typing for the browser SpeechRecognition API
@@ -77,6 +80,9 @@ export default function NewItemPage() {
   const [tags, setTags] = useState<string[]>([])
   const [tagInput, setTagInput] = useState('')
   const [price, setPrice] = useState<number | null>(null)
+  const [brand, setBrand] = useState<string | null>(null)
+  const [size, setSize] = useState<string | null>(null)
+  const [color, setColor] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   // Check for SpeechRecognition support once on mount
@@ -157,6 +163,9 @@ export default function NewItemPage() {
       setCategory(data.category || '')
       setCondition(data.condition || 'good')
       setTags(data.tags || [])
+      setBrand(data.brand ?? null)
+      setSize(data.size ?? null)
+      setColor(data.color ?? null)
       setStep('review')
     } catch {
       setAnalysisFailed(true)
@@ -181,6 +190,7 @@ export default function NewItemPage() {
         body: JSON.stringify({
           title: title.trim(), description, category, condition, tags,
           price, currency: 'EUR', status: 'draft', shipping,
+          brand, size, color,
         }),
       })
       if (!createRes.ok) throw new Error(`Create failed: ${createRes.status}`)

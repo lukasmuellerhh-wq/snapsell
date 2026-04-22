@@ -75,7 +75,10 @@ Antworte NUR mit einem validen JSON-Objekt (kein Markdown, kein Text davor oder 
   "category": "Eine Kategorie aus: Elektronik, Kleidung & Accessoires, Möbel & Wohnen, Bücher & Medien, Sport & Freizeit, Spielzeug & Kinderbedarf, Haushalt & Küche, Fahrzeuge & Zubehör, Garten & Heimwerk, Sonstiges",
   "condition": "new, like-new, good, fair oder poor",
   "tags": ["3 bis 8 relevante Suchbegriffe auf Deutsch"],
-  "confidence": "high, medium oder low"
+  "confidence": "high, medium oder low",
+  "brand": "Erkannte Marke als String (z.B. Nike, LEGO, Zara) — nur bei Kleidung/Accessoires/Spielzeug, sonst null",
+  "size": "Kleidungsgröße als String (z.B. M, 38, Schuhgröße 42) — nur bei Kleidung/Accessoires, sonst null",
+  "color": "Hauptfarbe auf Deutsch als String (z.B. Schwarz, Rot, Blau) — nur bei Kleidung/Accessoires/Spielzeug wenn eindeutig erkennbar, sonst null"
 }`,
             },
           ],

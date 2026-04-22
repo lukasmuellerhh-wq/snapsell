@@ -67,6 +67,9 @@ const createSchema = z.object({
   currency: z.string().default('EUR'),
   status: z.enum(['draft', 'published', 'sold']).default('draft'),
   shipping: z.enum(['shipping', 'pickup', 'both']).default('pickup'),
+  brand: z.string().nullable().optional(),
+  size: z.string().nullable().optional(),
+  color: z.string().nullable().optional(),
 })
 
 export async function POST(req: NextRequest) {
@@ -80,11 +83,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 })
   }
 
-  const { title, description, category, condition, tags, price, currency, status, shipping } = parsed.data
+  const { title, description, category, condition, tags, price, currency, status, shipping, brand, size, color } = parsed.data
 
   const rows = await db`
-    INSERT INTO items (user_id, title, description, category, condition, tags, price, currency, status, shipping)
-    VALUES (${userId}, ${title}, ${description}, ${category}, ${condition}, ${tags}, ${price}, ${currency}, ${status}, ${shipping})
+    INSERT INTO items (user_id, title, description, category, condition, tags, price, currency, status, shipping, brand, size, color)
+    VALUES (${userId}, ${title}, ${description}, ${category}, ${condition}, ${tags}, ${price}, ${currency}, ${status}, ${shipping}, ${brand ?? null}, ${size ?? null}, ${color ?? null})
     RETURNING *
   `
 
