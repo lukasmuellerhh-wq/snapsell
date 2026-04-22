@@ -43,14 +43,9 @@ const settingsSchema = z.object({
   postcode: z.string().max(10).optional(),
   city: z.string().max(100).optional(),
   kaEmail: z.string().email().optional().or(z.literal('')),
-  // Accept either plaintext (new flow) or pre-encrypted (legacy settings page)
   kaPassword: z.string().optional(),
   kaPasswordEncrypted: z.string().optional(),
   kaIv: z.string().optional(),
-  // Vinted credentials
-  vintedEmail: z.string().email().optional().or(z.literal('')),
-  vintedPassword: z.string().optional(),
-  vintedDefaultShipping: z.string().optional(),
 })
 
 // ─── GET /api/settings ────────────────────────────────────────────────────────
@@ -62,9 +57,7 @@ export async function GET() {
   }
 
   const rows = await db`
-    SELECT postcode, city,
-           ka_email, ka_password_encrypted, ka_iv,
-           vinted_email, vinted_password_encrypted, vinted_iv, vinted_default_shipping
+    SELECT postcode, city, ka_email, ka_password_encrypted, ka_iv
     FROM user_settings
     WHERE user_id = ${session.user.id}
     LIMIT 1
@@ -74,7 +67,6 @@ export async function GET() {
     return NextResponse.json({
       postcode: '', city: '',
       kaEmail: '', kaPasswordEncrypted: null, kaIv: null, kaPassword: '',
-      vintedEmail: '', vintedPassword: '', vintedDefaultShipping: '',
     })
   }
 
@@ -83,10 +75,6 @@ export async function GET() {
   const iv = row.ka_iv as string | null
   const kaPassword = enc && iv ? (decryptServer(enc, iv) ?? '') : ''
 
-  const vEnc = row.vinted_password_encrypted as string | null
-  const vIv = row.vinted_iv as string | null
-  const vintedPassword = vEnc && vIv ? (decryptServer(vEnc, vIv) ?? '') : ''
-
   return NextResponse.json({
     postcode: row.postcode ?? '',
     city: row.city ?? '',
@@ -94,9 +82,6 @@ export async function GET() {
     kaPasswordEncrypted: enc,
     kaIv: iv,
     kaPassword,
-    vintedEmail: row.vinted_email ?? '',
-    vintedPassword,
-    vintedDefaultShipping: row.vinted_default_shipping ?? '',
   })
 }
 
@@ -120,7 +105,7 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 })
   }
 
-  const { postcode, city, kaEmail, vintedEmail, vintedDefaultShipping } = parsed.data
+  const { postcode, city, kaEmail } = parsed.data
   const userId = session.user.id
 
   // KA password: plaintext → encrypt; pre-encrypted → store as-is; absent → leave unchanged
@@ -135,42 +120,20 @@ export async function PUT(req: NextRequest) {
     kaIvToStore = parsed.data.kaIv
   }
 
-  // Vinted password: encrypt if provided
-  let vEncToStore: string | undefined
-  let vIvToStore: string | undefined
-  if (parsed.data.vintedPassword) {
-    const result = encryptServer(parsed.data.vintedPassword)
-    vEncToStore = result.encrypted
-    vIvToStore = result.iv
-  }
-
-  // Upsert base fields (always updated)
   await db`
-    INSERT INTO user_settings (user_id, postcode, city, ka_email, vinted_email, vinted_default_shipping, updated_at)
-    VALUES (${userId}, ${postcode ?? null}, ${city ?? null}, ${kaEmail ?? null}, ${vintedEmail ?? null}, ${vintedDefaultShipping ?? null}, NOW())
+    INSERT INTO user_settings (user_id, postcode, city, ka_email, updated_at)
+    VALUES (${userId}, ${postcode ?? null}, ${city ?? null}, ${kaEmail ?? null}, NOW())
     ON CONFLICT (user_id) DO UPDATE SET
-      postcode                = EXCLUDED.postcode,
-      city                    = EXCLUDED.city,
-      ka_email                = EXCLUDED.ka_email,
-      vinted_email            = EXCLUDED.vinted_email,
-      vinted_default_shipping = EXCLUDED.vinted_default_shipping,
-      updated_at              = NOW()
+      postcode   = EXCLUDED.postcode,
+      city       = EXCLUDED.city,
+      ka_email   = EXCLUDED.ka_email,
+      updated_at = NOW()
   `
 
-  // Update KA password separately if provided
   if (kaEncToStore && kaIvToStore) {
     await db`
       UPDATE user_settings
       SET ka_password_encrypted = ${kaEncToStore}, ka_iv = ${kaIvToStore}, updated_at = NOW()
-      WHERE user_id = ${userId}
-    `
-  }
-
-  // Update Vinted password separately if provided
-  if (vEncToStore && vIvToStore) {
-    await db`
-      UPDATE user_settings
-      SET vinted_password_encrypted = ${vEncToStore}, vinted_iv = ${vIvToStore}, updated_at = NOW()
       WHERE user_id = ${userId}
     `
   }

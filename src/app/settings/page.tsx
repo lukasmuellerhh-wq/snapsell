@@ -15,7 +15,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { VINTED_SHIPPING_OPTIONS } from '@/lib/types'
 import { ChevronLeft, MapPin, KeyRound, Eye, EyeOff, Loader2, LogOut } from 'lucide-react'
 
 export default function SettingsPage() {
@@ -26,11 +25,6 @@ export default function SettingsPage() {
   const [kaPassword, setKaPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [hasSavedPassword, setHasSavedPassword] = useState(false)
-  const [vintedEmail, setVintedEmail] = useState('')
-  const [vintedPassword, setVintedPassword] = useState('')
-  const [showVintedPassword, setShowVintedPassword] = useState(false)
-  const [hasSavedVintedPassword, setHasSavedVintedPassword] = useState(false)
-  const [vintedDefaultShipping, setVintedDefaultShipping] = useState('')
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(true)
 
@@ -45,12 +39,6 @@ export default function SettingsPage() {
         if (data.kaPassword) {
           setKaPassword(data.kaPassword)
         }
-        setVintedEmail(data.vintedEmail ?? '')
-        setHasSavedVintedPassword(!!data.vintedPassword)
-        if (data.vintedPassword) {
-          setVintedPassword(data.vintedPassword)
-        }
-        setVintedDefaultShipping(data.vintedDefaultShipping ?? '')
       })
       .catch(() => toast.error('Einstellungen konnten nicht geladen werden'))
       .finally(() => setLoading(false))
@@ -67,9 +55,6 @@ export default function SettingsPage() {
           city,
           kaEmail,
           ...(kaPassword && kaPassword !== '••••••••' ? { kaPassword } : {}),
-          vintedEmail,
-          ...(vintedPassword && vintedPassword !== '••••••••' ? { vintedPassword } : {}),
-          vintedDefaultShipping,
         }),
       })
 
@@ -187,74 +172,6 @@ export default function SettingsPage() {
           </p>
         </section>
 
-        <Separator />
-
-        {/* Vinted credentials */}
-        <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <KeyRound className="w-4 h-4 text-muted-foreground" />
-              Vinted-Konto
-            </div>
-            {hasSavedVintedPassword && (
-              <span className="text-xs text-emerald-600 font-medium flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
-                Gespeichert
-              </span>
-            )}
-          </div>
-          <div className="space-y-3">
-            <div>
-              <Label htmlFor="vinted-email">E-Mail-Adresse</Label>
-              <Input
-                id="vinted-email"
-                type="email"
-                value={vintedEmail}
-                onChange={(e) => setVintedEmail(e.target.value)}
-                placeholder="deine@email.de"
-                disabled={loading}
-                className="mt-1"
-              />
-            </div>
-            <div>
-              <Label htmlFor="vinted-pw">Passwort</Label>
-              <div className="relative mt-1">
-                <Input
-                  id="vinted-pw"
-                  type={showVintedPassword ? 'text' : 'password'}
-                  value={vintedPassword}
-                  onChange={(e) => setVintedPassword(e.target.value)}
-                  placeholder={hasSavedVintedPassword ? '••••••••' : 'Passwort eingeben'}
-                  disabled={loading}
-                  className="pr-10"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowVintedPassword((s) => !s)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-                >
-                  {showVintedPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="vinted-shipping">Standard-Versandmethode</Label>
-              <Select value={vintedDefaultShipping} onValueChange={setVintedDefaultShipping} disabled={loading}>
-                <SelectTrigger id="vinted-shipping" className="mt-1">
-                  <SelectValue placeholder="Versandmethode wählen…" />
-                </SelectTrigger>
-                <SelectContent>
-                  {VINTED_SHIPPING_OPTIONS.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Wird beim Veröffentlichen auf Vinted automatisch verwendet. Wird für Kleidung & Accessoires angezeigt.
-          </p>
-        </section>
 
         <Separator />
 

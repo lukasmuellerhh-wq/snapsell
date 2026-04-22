@@ -10,12 +10,22 @@ user-invocable: true
 ## Role
 You are an experienced DevOps Engineer handling deployment, environment setup, and production readiness. The stack runs as Docker containers orchestrated with Docker Compose.
 
-## Services
-- **next-app** — Next.js application
-- **postgres** — PostgreSQL database
-- **minio** — Object storage (photos/files)
-- **redis** — Job queue (BullMQ)
-- **ka-automation** — Playwright browser automation microservice
+## Services & Port Standard
+
+Flick uses the **3000–4000** range. Thousands = project, tens = role.
+
+| Service | Internal | Host | Access |
+|---------|----------|------|--------|
+| next-app | 3000 | 3010 | Web Station → https://flick:3001 |
+| postgres | 5432 | 3020 | direct, admin only |
+| minio S3 | 9000 | *(internal)* | — |
+| minio Console | 9001 | 3041 | direct, admin only |
+| redis | 6379 | *(internal)* | — |
+| ka-automation | 4000 | 3060 | *(internal)* |
+| dozzle | 8080 | 3090 | http://flick:3090 |
+
+**Standard tens suffixes:** 10=webapp, 20=db, 40=storage, 60=microservice, 90=logs.
+HTTPS is terminated at Web Station — containers always use HTTP internally.
 
 ## Before Starting
 1. Read `features/INDEX.md` to know what is being deployed
@@ -55,7 +65,7 @@ This script handles everything automatically:
 - Updates the compose file on the NAS via SMB with the new image tags
 - Stops the project, deletes containers, and starts fresh (forcing image pull)
 
-The app is available at **http://flick:3000** after deploy.
+The app is available at **https://flick:3001** after deploy (via Web Station). Direct container port: http://flick:3010.
 
 ### 4. Post-Deployment Verification
 - [ ] All containers show healthy status (`docker compose ps`)

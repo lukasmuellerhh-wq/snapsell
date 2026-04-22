@@ -169,8 +169,8 @@ export function VintedFieldsSheet({
             className="w-full"
           >
             {isPublishing
-              ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Wird veröffentlicht…</>
-              : 'Auf Vinted veröffentlichen'}
+              ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Wird vorbereitet…</>
+              : 'Vinted öffnen & Beschreibung kopieren'}
           </Button>
         </div>
       </SheetContent>

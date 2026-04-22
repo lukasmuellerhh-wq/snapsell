@@ -53,9 +53,6 @@ export interface AppSettings {
   city: string
   kaEmail: string
   kaPassword: string
-  vintedEmail?: string
-  vintedPassword?: string
-  vintedDefaultShipping?: string
 }
 
 export const VINTED_FASHION_CATEGORIES: readonly string[] = [
@@ -79,12 +76,6 @@ export const VINTED_SHOE_SIZES = [
   '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47',
 ] as const
 
-export const VINTED_SHIPPING_OPTIONS = [
-  { value: 'hermes', label: 'Hermes' },
-  { value: 'dhl', label: 'DHL' },
-  { value: 'dpd', label: 'DPD' },
-  { value: 'gls', label: 'GLS' },
-] as const
 
 export const CATEGORIES = [
   'Elektronik',
