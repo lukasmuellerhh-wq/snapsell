@@ -10,10 +10,11 @@ import { ExternalLink, ClipboardCheck, Send } from 'lucide-react'
 
 interface VintedPublishSectionProps {
   item: Item
+  photoUrls?: string[]
   onItemUpdate: (updates: Partial<Item>) => void
 }
 
-export function VintedPublishSection({ item, onItemUpdate }: VintedPublishSectionProps) {
+export function VintedPublishSection({ item, photoUrls = [], onItemUpdate }: VintedPublishSectionProps) {
   const [fieldsOpen, setFieldsOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const [lastFields, setLastFields] = useState<VintedFields | null>(null)
@@ -63,6 +64,24 @@ export function VintedPublishSection({ item, onItemUpdate }: VintedPublishSectio
             <ClipboardCheck className="w-4 h-4 text-emerald-500 shrink-0" />
             <span>Beschreibung kopiert — Vinted geöffnet</span>
           </div>
+
+          {/* Photos — tap to open/save, then upload to Vinted */}
+          {photoUrls.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-xs text-muted-foreground">Fotos zum Hochladen auf Vinted speichern:</p>
+              <div className="grid grid-cols-4 gap-1.5">
+                {photoUrls.map((url, i) => (
+                  <a key={i} href={url} target="_blank" rel="noopener noreferrer" download>
+                    <img
+                      src={url}
+                      alt={`Foto ${i + 1}`}
+                      className="w-full aspect-square object-cover rounded-lg border"
+                    />
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Summary for manual entry */}
           <div className="text-sm space-y-1 border rounded-lg p-3 bg-muted/40">

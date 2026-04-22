@@ -547,6 +547,7 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
             <Separator />
             <VintedPublishSection
               item={{ ...item, title, description, category, condition, tags, price, priceType, photoKeys }}
+              photoUrls={photoUrls}
               onItemUpdate={(updates) => setItem((prev) => prev ? { ...prev, ...updates } : prev)}
             />
           </>
