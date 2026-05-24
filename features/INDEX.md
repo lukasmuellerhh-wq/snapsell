@@ -44,8 +44,9 @@
 | BUG-4 | PROJ-8 (Vinted Integration) | `VintedFieldsSheet` size dropdown: `SelectItem value=""` for section headers conflicts with initial empty state — Radix UI Select may show header text instead of "Größe wählen…" placeholder | Medium | Fixed |
 | BUG-5 | PROJ-8 (Vinted Integration) | `VintedFieldsSheet` stale state on re-open — `useState` only initializes from props once; saved brand/size/color won't reflect in sheet if reopened after first publish | Medium | Fixed |
 | BUG-6 | PROJ-8 (Vinted Integration) | No clipboard/deep-link fallback in Vinted failure state — spec requires same pattern as Kleinanzeigen "Manuell öffnen" option | Low | Backlog |
+| BUG-7 | PROJ-5 (Kleinanzeigen Publishing) | `publish.test.ts` "service unreachable" test is flaky — relies on port 9999 being unreachable, but something on the machine responds there, causing the test to receive 400 instead of 503. Fix: mock fetch instead of relying on port availability. | Low | Backlog |
 
-<!-- Next Available Bug ID: BUG-7 -->
+<!-- Next Available Bug ID: BUG-8 -->
 
 ## Improvements Backlog
 

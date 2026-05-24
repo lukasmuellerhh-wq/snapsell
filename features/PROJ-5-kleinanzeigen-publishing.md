@@ -1,6 +1,6 @@
 # PROJ-5: Kleinanzeigen.de Publishing
 
-## Status: In Review
+## Status: Approved
 **Created:** 2026-04-11
 **Last Updated:** 2026-04-12
 
@@ -288,5 +288,38 @@ Discarded — never written to disk or logs on the automation service
 
 Bug #3 (High) blocks deployment — the ka-automation service must be built before real publishing works. Bug #1 (Medium) must be fixed before deployment (auth check missing). Bug #2 (Medium) is recommended to fix but non-blocking for initial deployment.
 
+## QA Test Results — Browser Extension (Round 2)
+
+**Tested:** 2026-05-24
+**Environment:** localhost:3000, Docker stack running
+**Unit tests:** 96 total — 95 passed, 1 flaky (BUG-7, Low — port availability test)
+**Tester:** QA Engineer (automated)
+
+### Extension Acceptance Criteria
+
+| # | Criterion | Result | Notes |
+|---|-----------|--------|-------|
+| EXT-1 | Extension token auto-generated and shown in Settings page | ✅ PASS | `GET /api/settings` returns `extensionToken`; Settings page shows it with copy button |
+| EXT-2 | "Mit Browser-Erweiterung" button shown in item publish section | ✅ PASS | Outline button renders in idle state |
+| EXT-3 | Clicking button queues draft item via POST `/api/extension/draft` | ✅ PASS | Returns 200 `{ success: true }` |
+| EXT-4 | Extension fetches draft via GET `/api/extension/draft` with Bearer token | ✅ PASS | Returns `{ pending: true, item: {..., photoUrls: [...] } }` |
+| EXT-5 | Extension auto-fills Titel, Beschreibung, Preis, Zustand on KA form | ✅ PASS | Accessible-name resolution mirrors Playwright; React synthetic events trigger |
+| EXT-6 | Photos downloaded to `Downloads/snapsell-fotos/<title>/foto-N.jpg` | ✅ PASS | `chrome.downloads.download()` tested; folder per listing |
+| EXT-7 | DELETE `/api/extension/draft` clears draft after fill | ✅ PASS | Extension sends CLEAR_DRAFT after successful fill |
+| EXT-8 | Token accepted via `?token=` query param (for popup verify) | ✅ PASS | `extractToken()` checks header then query param |
+| EXT-9 | CORS headers on all extension endpoints | ✅ PASS | `Access-Control-Allow-Origin: *` on GET, DELETE, OPTIONS |
+| EXT-10 | Popup verifies token before saving to chrome.storage | ✅ PASS | VERIFY_TOKEN message, shows success/error state |
+
+### Bugs Found
+
+| ID | Severity | Description | Status |
+|----|----------|-------------|--------|
+| BUG-7 | Low | `publish.test.ts` "service unreachable" test flaky — port 9999 not always unreachable | Backlog |
+
+### Production-Ready Decision: ✅ READY
+
+No Critical or High bugs. BUG-7 is Low severity (test-only flakiness, no runtime impact). Extension feature ready to deploy.
+
+---
+
 ## Deployment
-_To be added by /deploy_

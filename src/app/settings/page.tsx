@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { ChevronLeft, MapPin, KeyRound, Eye, EyeOff, Loader2, LogOut } from 'lucide-react'
+import { ChevronLeft, MapPin, KeyRound, Eye, EyeOff, Loader2, LogOut, Puzzle, Copy, Check } from 'lucide-react'
 
 export default function SettingsPage() {
   const router = useRouter()
@@ -27,6 +27,15 @@ export default function SettingsPage() {
   const [hasSavedPassword, setHasSavedPassword] = useState(false)
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [extensionToken, setExtensionToken] = useState<string | null>(null)
+  const [tokenCopied, setTokenCopied] = useState(false)
+
+  const copyToken = async () => {
+    if (!extensionToken) return
+    await navigator.clipboard.writeText(extensionToken)
+    setTokenCopied(true)
+    setTimeout(() => setTokenCopied(false), 2000)
+  }
 
   useEffect(() => {
     fetch('/api/settings')
@@ -39,6 +48,7 @@ export default function SettingsPage() {
         if (data.kaPassword) {
           setKaPassword(data.kaPassword)
         }
+        setExtensionToken(data.extensionToken ?? null)
       })
       .catch(() => toast.error('Einstellungen konnten nicht geladen werden'))
       .finally(() => setLoading(false))
@@ -172,6 +182,38 @@ export default function SettingsPage() {
           </p>
         </section>
 
+
+        <Separator />
+
+        {/* Browser extension */}
+        <section className="space-y-4">
+          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <Puzzle className="w-4 h-4 text-muted-foreground" />
+            Browser-Erweiterung
+          </div>
+          <div className="rounded-xl border bg-muted/40 p-3 space-y-2">
+            <p className="text-xs text-muted-foreground">API-Token</p>
+            <div className="flex items-center gap-2">
+              <code className="text-xs flex-1 truncate font-mono">
+                {extensionToken ?? (loading ? '…' : '—')}
+              </code>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="shrink-0 h-7 w-7"
+                onClick={copyToken}
+                disabled={!extensionToken}
+              >
+                {tokenCopied
+                  ? <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  : <Copy className="w-3.5 h-3.5" />}
+              </Button>
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Token einmalig in die Chrome-Erweiterung einfügen (Toolbar-Symbol → Einstellungen).
+          </p>
+        </section>
 
         <Separator />
 

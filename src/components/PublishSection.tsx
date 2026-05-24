@@ -13,7 +13,19 @@ import {
 } from '@/components/ui/sheet'
 import { toast } from 'sonner'
 import type { Item } from '@/lib/types'
-import { ExternalLink, Loader2, CheckCircle, AlertCircle, Send } from 'lucide-react'
+import { ExternalLink, Loader2, CheckCircle, AlertCircle, Send, Puzzle, Copy, Check } from 'lucide-react'
+
+// Kleinanzeigen category IDs — mirrors ka-automation/src/bot/categoryMap.ts
+const KA_CAT_IDS: Record<string, number> = {
+  Elektronik: 161,
+  'Kleidung & Accessoires': 50,
+  'Möbel & Wohnen': 80,
+  'Bücher & Medien': 76,
+  'Sport & Freizeit': 68,
+  'Spielzeug & Kinderbedarf': 303,
+  'Haushalt & Küche': 83,
+  Sonstiges: 12,
+}
 
 type JobStatus = 'idle' | 'submitting' | 'queued' | 'running' | 'done' | 'failed'
 
@@ -32,6 +44,10 @@ export function PublishSection({ item, onItemUpdate }: PublishSectionProps) {
   const [kaPassword, setKaPassword] = useState('')
   const [savingCreds, setSavingCreds] = useState(false)
   const [hasCredentials, setHasCredentials] = useState(false)
+  const [extensionOpen, setExtensionOpen] = useState(false)
+  const [extensionToken, setExtensionToken] = useState<string | null>(null)
+  const [tokenCopied, setTokenCopied] = useState(false)
+  const [extensionQueuing, setExtensionQueuing] = useState(false)
 
   useEffect(() => {
     fetch('/api/settings')
@@ -39,6 +55,7 @@ export function PublishSection({ item, onItemUpdate }: PublishSectionProps) {
       .then((data) => {
         setKaEmail(data.kaEmail || '')
         setHasCredentials(!!(data.kaEmail && data.kaPassword))
+        setExtensionToken(data.extensionToken || null)
       })
       .catch(() => {/* non-fatal */})
   }, [])
@@ -158,6 +175,39 @@ export function PublishSection({ item, onItemUpdate }: PublishSectionProps) {
     window.open('https://www.kleinanzeigen.de/anzeige/aufgeben', '_blank')
   }
 
+  const copyToken = async () => {
+    if (!extensionToken) return
+    await navigator.clipboard.writeText(extensionToken)
+    setTokenCopied(true)
+    setTimeout(() => setTokenCopied(false), 2000)
+  }
+
+  const publishViaExtension = async () => {
+    if (!item.title || !item.description || item.price === null) {
+      toast.error('Bitte Titel, Beschreibung und Preis ausfüllen')
+      return
+    }
+    setExtensionQueuing(true)
+    try {
+      const res = await fetch('/api/extension/draft', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ itemId: item.id }),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const catId = KA_CAT_IDS[item.category] ?? 12
+      window.open(
+        `https://www.kleinanzeigen.de/p-anzeige-aufgeben-schritt2.html?catId=${catId}`,
+        '_blank'
+      )
+      toast.success('Artikel bereit — befülle jetzt das Formular mit der Erweiterung')
+    } catch {
+      toast.error('Konnte Artikel nicht bereitstellen')
+    } finally {
+      setExtensionQueuing(false)
+    }
+  }
+
   const canPublish = !!(item.title && item.description && item.price !== null)
 
   return (
@@ -242,6 +292,15 @@ export function PublishSection({ item, onItemUpdate }: PublishSectionProps) {
             <Send className="w-4 h-4 mr-2" />
             {hasCredentials ? 'Auf Kleinanzeigen veröffentlichen' : 'Zugangsdaten hinterlegen'}
           </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full text-muted-foreground"
+            onClick={() => setExtensionOpen(true)}
+          >
+            <Puzzle className="w-3.5 h-3.5 mr-2" />
+            Mit Browser-Erweiterung
+          </Button>
           {!canPublish && (
             <p className="text-xs text-muted-foreground text-center">
               Titel, Beschreibung und Preis erforderlich
@@ -249,6 +308,48 @@ export function PublishSection({ item, onItemUpdate }: PublishSectionProps) {
           )}
         </div>
       )}
+
+      {/* Extension sheet */}
+      <Sheet open={extensionOpen} onOpenChange={setExtensionOpen}>
+        <SheetContent side="bottom" className="rounded-t-2xl">
+          <SheetHeader className="mb-4">
+            <SheetTitle>Browser-Erweiterung</SheetTitle>
+            <SheetDescription>
+              Öffnet Kleinanzeigen und befüllt das Formular automatisch — kein Bot, kein Passwort.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="space-y-4">
+            <Button
+              onClick={publishViaExtension}
+              disabled={!canPublish || extensionQueuing}
+              className="w-full"
+              size="lg"
+            >
+              {extensionQueuing
+                ? <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                : <ExternalLink className="w-4 h-4 mr-2" />}
+              Artikel bereitstellen &amp; Kleinanzeigen öffnen
+            </Button>
+
+            {extensionToken && (
+              <div className="rounded-xl border bg-muted/40 p-3 space-y-1.5">
+                <p className="text-xs font-medium text-muted-foreground">API-Token für Erweiterung</p>
+                <div className="flex items-center gap-2">
+                  <code className="text-xs flex-1 truncate font-mono">{extensionToken}</code>
+                  <Button size="icon" variant="ghost" className="shrink-0 h-7 w-7" onClick={copyToken}>
+                    {tokenCopied
+                      ? <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      : <Copy className="w-3.5 h-3.5" />}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Einmalig in die Erweiterung einfügen (Toolbar-Symbol → Einstellungen)
+                </p>
+              </div>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
 
       {/* Credentials sheet */}
       <Sheet open={credentialsOpen} onOpenChange={setCredentialsOpen}>

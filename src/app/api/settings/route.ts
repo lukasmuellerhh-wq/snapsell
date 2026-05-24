@@ -57,16 +57,23 @@ export async function GET() {
   }
 
   const rows = await db`
-    SELECT postcode, city, ka_email, ka_password_encrypted, ka_iv
+    SELECT postcode, city, ka_email, ka_password_encrypted, ka_iv, extension_token
     FROM user_settings
     WHERE user_id = ${session.user.id}
     LIMIT 1
   `
 
   if (rows.length === 0) {
+    const token = randomBytes(32).toString('hex')
+    await db`
+      INSERT INTO user_settings (user_id, extension_token, updated_at)
+      VALUES (${session.user.id}, ${token}, NOW())
+      ON CONFLICT (user_id) DO UPDATE SET extension_token = ${token}, updated_at = NOW()
+    `
     return NextResponse.json({
       postcode: '', city: '',
       kaEmail: '', kaPasswordEncrypted: null, kaIv: null, kaPassword: '',
+      extensionToken: token,
     })
   }
 
@@ -75,6 +82,16 @@ export async function GET() {
   const iv = row.ka_iv as string | null
   const kaPassword = enc && iv ? (decryptServer(enc, iv) ?? '') : ''
 
+  // Auto-generate extension token if not yet set
+  let extensionToken = row.extension_token as string | null
+  if (!extensionToken) {
+    extensionToken = randomBytes(32).toString('hex')
+    await db`
+      UPDATE user_settings SET extension_token = ${extensionToken}, updated_at = NOW()
+      WHERE user_id = ${session.user.id}
+    `
+  }
+
   return NextResponse.json({
     postcode: row.postcode ?? '',
     city: row.city ?? '',
@@ -82,6 +99,7 @@ export async function GET() {
     kaPasswordEncrypted: enc,
     kaIv: iv,
     kaPassword,
+    extensionToken,
   })
 }
 

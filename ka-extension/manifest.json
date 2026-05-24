@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "SnapSell für Kleinanzeigen",
+  "version": "1.0.0",
+  "description": "Fülle Kleinanzeigen-Formulare automatisch mit deinen SnapSell-Artikeln aus",
+  "permissions": ["storage", "downloads"],
+  "host_permissions": ["<all_urls>"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "SnapSell"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.kleinanzeigen.de/p-anzeige-aufgeben*",
+        "*://kleinanzeigen.de/p-anzeige-aufgeben*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
+}
